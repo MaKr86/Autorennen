@@ -6,6 +6,6 @@ Auf der Startseite beginnt **Solo gegen Computer spielen** sofort eine Partie ge
 
 ## Lokal starten
 
-Node.js 24 oder neuer. Im Projektordner `node server.mjs` starten und `http://localhost:3000` öffnen. Die Lobby-Daten liegen in einer lokalen SQLite-Datei. Der gleiche Browser teilt seine Sitzung zwischen Tabs. Zum Testen eines zweiten Sitzes eignet sich ein anderes Browserprofil.
+Node.js 24 oder neuer. Im Projektordner zuerst `curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js -o three.min.js` ausführen und dann `node server.mjs` starten und `http://localhost:3000` öffnen. Die Lobby-Daten liegen in einer lokalen SQLite-Datei. Der gleiche Browser teilt seine Sitzung zwischen Tabs. Zum Testen eines zweiten Sitzes eignet sich ein anderes Browserprofil.
 
 `node build.mjs` erzeugt den Cloudflare Worker. Die DB-Bindung heißt `DB`. Die Tabelle wird über `drizzle/0001_rooms.sql` eingerichtet.

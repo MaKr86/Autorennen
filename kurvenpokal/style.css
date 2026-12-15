@@ -23,3 +23,42 @@ input{width:100%;min-height:46px;color:#fff;background:#11201b;border:1px solid 
 dialog{background:#21332b;color:#f8f2df;padding:28px;border:1px solid #597368;border-radius:16px;max-width:min(500px,92vw)}dialog::backdrop{background:#09120dcc}.close{float:right}
 @media(max-width:770px){header{height:58px}.layout{grid-template-columns:1fr;gap:12px}.scene{height:58svh;min-height:350px}.scene-title{top:14px;left:15px}.panel{padding:18px}}
 @media(max-width:380px){.legend{gap:5px;left:8px;right:8px}.legend span,.legend button{padding:6px}.scene{min-height:320px}}
+.shell,.layout,.scene{position:fixed;inset:0;width:100%;height:100%;min-height:0;max-height:none;max-width:none;padding:0;border:0;border-radius:0;display:block}
+header{position:fixed;z-index:3;top:0;left:0;right:0;padding:0 3vw;background:linear-gradient(#0b1819cd,transparent);pointer-events:none}
+header>*{pointer-events:auto}
+.panel{position:absolute;right:2vw;bottom:3vh;width:min(330px,94vw);max-height:80dvh;overflow:auto;background:#10201fec;backdrop-filter:blur(14px);padding:19px}
+.legend{right:auto;z-index:2}
+h2{font-size:27px}
+#name{margin-bottom:8px}
+#players{display:flex;flex-wrap:wrap;gap:4px}
+li{font-size:13px;gap:5px;border:none;border-radius:5px;padding:4px}
+li span:last-child{font-size:12px}
+#detail{font-size:14px;margin-bottom:8px}
+.dice{perspective:400px}
+.dice span{animation:toss .8s cubic-bezier(.15,.55,.3,1) both;box-shadow:0 5px #bfad91,0 8px 12px #0005}
+.dice span+span{animation-delay:.09s}
+@keyframes toss{0%{transform:translate(100px,-60px) rotateX(540deg) rotateZ(405deg)}55%{transform:translateY(4px) rotateX(120deg) rotateZ(85deg)}78%{transform:translateY(-13px) rotateX(-35deg) rotateZ(-12deg)}}
+@media(max-width:740px),(max-height:530px){
+.panel{padding:10px 14px;bottom:8px;left:3vw;right:auto;max-height:45dvh;width:94vw}
+.legend{top:56px;bottom:auto;left:10px}
+h2{font-size:21px;margin:3px 0}
+#entry{display:flex;gap:6px;align-items:center}
+#entry label{position:absolute;clip-path:inset(100%)}
+#entry>*{min-width:0}
+.primary,.outline,input{min-height:38px;margin:3px 0;padding:7px;font-size:14px}
+#dice{float:right;margin:4px}
+.dice span{width:34px;height:34px;font-size:30px}
+#action,#leaveSolo{width:47%}
+#players{clear:both}
+header{height:52px}
+}
+@media(orientation:landscape) and (max-height:530px){.panel{left:auto;right:8px;width:300px;max-height:80dvh}}
+@media(prefers-reduced-motion:reduce){.dice span{animation:none}}
+.dice span{position:relative;transform-style:preserve-3d;--half:25px;box-shadow:none;background:none;transform:rotateX(-10deg) rotateY(-12deg)}
+.dice b{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(135deg,#fffef7,#e2cfad);border-radius:15%;backface-visibility:hidden;transform:translateZ(var(--half));font-weight:400}
+.dice b:nth-child(2){transform:rotateY(180deg) translateZ(var(--half))}
+.dice b:nth-child(3){transform:rotateY(90deg) translateZ(var(--half))}
+.dice b:nth-child(4){transform:rotateY(-90deg) translateZ(var(--half))}
+.dice b:nth-child(5){transform:rotateX(90deg) translateZ(var(--half))}
+.dice b:nth-child(6){transform:rotateX(-90deg) translateZ(var(--half))}
+@media(max-width:740px),(max-height:530px){.dice span{--half:17px}}

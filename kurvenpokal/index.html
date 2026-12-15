@@ -7,11 +7,10 @@
 <header><a class="brand" href="/">KURVEN<span>POKAL</span></a><button type="button" class="quiet" id="rules">Spielregeln</button></header>
 <div class="layout"><section class="scene" aria-label="3D-Rennstrecke">
 <canvas id="board" aria-label="Bergstrecke mit 48 Feldern"></canvas>
-<div class="scene-title"><small>3D-WÜRFELRENNEN</small><h1>Alpenrunde</h1></div>
-<div class="legend"><span><i class="boost"></i>Abkürzung</span><span><i class="mud"></i>Schotter</span><span><i class="surprise"></i>Überraschung</span><button class="quiet" type="button" id="view">Draufsicht</button></div>
+<div class="legend"><button id="full" class="quiet">Vollbild</button><button class="quiet" type="button" id="view">Draufsicht</button></div>
 </section>
 <aside class="panel">
-<section id="welcome"><small id="inviteLabel">ONLINE · 2–6 PERSONEN</small><h2 id="welcomeTitle">Ab auf die Strecke.</h2><p id="welcomeText">Eröffne eine Lobby und schick deiner Familie den Einladungslink.</p>
+<section id="welcome"><small id="inviteLabel">SOLO ODER ONLINE · 2–6 PERSONEN</small><h2 id="welcomeTitle">Startaufstellung</h2><p id="welcomeText"></p>
 <form id="entry"><label for="name">Dein Fahrername</label><input id="name" name="name" maxlength="22" required placeholder="z. B. Toni" autocomplete="nickname">
 <button class="primary" id="enter">Lobby erstellen</button></form>
 <button class="outline" type="button" id="solo">Solo gegen Computer spielen</button></section>
@@ -29,4 +28,4 @@
 <p>Ihr würfelt reihum mit zwei Würfeln. Die Augenzahlen ergeben eure Zugweite. Bei einem Pasch kommen zwei Felder dazu.</p>
 <p>Landest du auf einem grünen Feld, nimmst du eine Abkürzung. Auf einem orangefarbenen Schotterfeld rutschst du zurück. Auf dem lila Feld 8 wartet eine Überraschung. Du rückst zwei Felder vor, eins zurück oder bleibst stehen. Pro Wurf zählt höchstens ein Sonderfeld.</p>
 <p>Wer zuerst Feld 48 erreicht oder darüber hinaus würfelt, gewinnt.</p></dialog>
-<script type="module" src="/client.js"></script></body></html>
+<script src="/three.min.js"></script><script type="module" src="/client.js"></script></body></html>

@@ -66,7 +66,14 @@ function render(next){
   if(changed){
     dice.replaceChildren(...(next.last?.dice??[]).map(value=>{
       const el=document.createElement('span');
-      el.textContent=String.fromCodePoint(0x267f+value);el.setAttribute('aria-label',String(value));return el;
+      const faces=[value,7-value,...[1,2,3,4,5,6].filter(n=>n!==value&&n!==7-value)];
+      for(const face of faces){
+        const side=document.createElement('b');
+        side.textContent=String.fromCodePoint(0x267f+face);
+        side.setAttribute('aria-hidden','true');
+        el.append(side);
+      }
+      el.setAttribute('aria-label',String(value));return el;
     }));
     get('players').replaceChildren(...next.players.map(p=>{
       const li=document.createElement('li'),dot=document.createElement('i'),name=document.createElement('span'),position=document.createElement('span');
@@ -163,3 +170,10 @@ async function refresh(){
   }finally{setTimeout(refresh,1000);}
 }
 refresh();
+get('full').onclick=async()=>{
+  try{
+    if(document.fullscreenElement)await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  }catch{notice('Dieser Browser unterstützt nur die bildschirmfüllende Seitenansicht.');}
+};
+document.onfullscreenchange=()=>{get('full').textContent=document.fullscreenElement?'Verkleinern':'Vollbild';};
