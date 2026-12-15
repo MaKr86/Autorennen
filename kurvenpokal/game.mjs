@@ -1,4 +1,4 @@
-import {beginRace, rollTurn} from './race.mjs';
+import {beginRace, rollTurn, leaveRoom, returnToLobby} from './race.mjs';
 const colors = ['#fa674e','#57d8bd','#ffca62','#729bff','#e498ef','#edf2e8'];
 const result = (data,status=200) => Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 const error = (message,status=400) => result({error:message},status);
@@ -52,12 +52,11 @@ export async function api(request, store) {
       if (body.action==='start' && seat===0 && room.phase==='lobby' && room.players.length>=2) {
         room.phase='race';
         beginRace(room);
-      } else if (body.action==='again' && seat===0 && room.phase==='finished') {
-        room.phase='lobby';
-        room.turn=0;
-        room.round++;
-        room.last=null;
-        room.players.forEach(p=>{p.position=0;});
+      } else if (body.action==='leave') {
+        leaveRoom(room,seat);
+        responseToken=null;
+      } else if (seat===0 && (body.action==='abort' && room.phase==='race' || body.action==='again' && room.phase==='finished')) {
+        returnToLobby(room);
       } else if (body.action==='roll' && room.phase==='race' && room.turn===seat) {
         if(!room.order){
           const old=room.players.map(p=>p.position);

@@ -121,3 +121,36 @@ export function rollTurn(room,random=die){
   if(!again&&room.phase==='race')nextTurn(room,log);
   room.last={seat,dice,from,landed,to:p.position,effect:p.position-landed,message:log.join(' ')};
 }
+
+export function returnToLobby(room){
+  room.phase='lobby';
+  room.turn=0;
+  room.round++;
+  room.last=null;
+  room.order=[];
+  room.pending=0;
+  room.count=3;
+  room.players=room.players.map(({id,name})=>({id,name,position:0}));
+}
+
+export function leaveRoom(room,seat){
+  const wasDriving=room.turn===seat;
+  room.players.splice(seat,1);
+  if(room.phase==='lobby'||room.players.length<2||room.players.every(p=>p.rank)){
+    returnToLobby(room);
+    return;
+  }
+  room.order=[];
+  room.last=null;
+  release(room);
+  if(seat<room.turn)room.turn--;
+  if(wasDriving){
+    room.pending=0;
+    room.count=3;
+    room.turn--;
+    if(room.players.every(p=>p.wait||p.rank)){
+      for(const player of room.players)player.wait=null;
+    }
+    nextTurn(room,[]);
+  }
+}

@@ -19,8 +19,18 @@ if(code){
   get('enter').textContent='Lobby beitreten';
 }
 get('rules').onclick=()=>get('help').showModal();
+get('back3d').onclick=()=>get('view').click();
 get('mini').onclick=()=>get('view').click();
-get('view').onclick=()=>{get('view').textContent=track.toggle()?'3D-Ansicht':'Draufsicht';};
+get('view').onclick=()=>{
+  const overview=track.toggle();
+  get('back3d').hidden=!overview;
+  document.body.classList.toggle('overview',overview);
+};
+for(const id of ['center','near','far']){
+  get(id).addEventListener('click',()=>{
+    if(document.body.classList.contains('overview'))get('view').click();
+  });
+}
 async function request(path,body){
   const response=await fetch(path,{method:body?'POST':'GET',headers:{
     ...(token?{'X-Player':token}:{}),...(body?{'Content-Type':'application/json'}:{})},
@@ -33,6 +43,10 @@ function render(next){
   if(room&&room.version>next.version)return;
   const changed=room?.version!==next.version;
   const move=room&&changed?next.last:null;
+  if(room&&room.phase!=='lobby'&&next.phase==='lobby'){
+    track.reset();
+    notice('');
+  }
   room=next;
   get('welcome').hidden=true;get('race').hidden=false;
   const stage={lobby:'RENNLOBBY',race:'RENNEN LÄUFT',finished:'ZIELEINLAUF'}[next.phase];
@@ -59,7 +73,7 @@ function render(next){
   }
   button.hidden=!action;button.disabled=busy;
   get('copy').hidden=solo||next.phase!=='lobby';
-  get('leaveSolo').hidden=!solo;
+
   if(next.phase!=='lobby')get('share').hidden=true;
   const dice=get('dice');
   dice.hidden=!next.last;
@@ -73,6 +87,8 @@ function render(next){
       if(next.phase!=='lobby'&&p.paid)position.textContent+=' · −'+p.paid;
       li.append(dot,name,position);return li;
     }));
+    const current=get('players').querySelector('.active');
+    if(current)get('players').scrollLeft=current.offsetLeft-get('players').offsetLeft;
     track.update(next.players,move,next.phase==='finished'?next.players.findIndex(p=>p.rank===1):next.turn);
     const event=get('event');
     event.hidden=!next.last?.message?.includes('Nr.');
@@ -101,6 +117,11 @@ function startSolo(){
   else get('action').focus();
 }
 function soloRoll(){
+  if(!solo)return;
+  if(get('menu').open){
+    soloTimer=setTimeout(soloRoll,250);
+    return;
+  }
   const next=structuredClone(room);
   rollTurn(next);
   next.version++;
@@ -121,17 +142,64 @@ function enterScreen(){
   if(!document.fullscreenElement&&root.requestFullscreen)root.requestFullscreen().catch(()=>{});
 }
 get('solo').onclick=()=>{enterScreen();startSolo();};
-get('leaveSolo').onclick=()=>{
-  clearTimeout(soloTimer);
-  solo=false;
-  busy=false;
-  room=null;
-  action=null;
-  track.reset();
-  get('event').hidden=true;
-  get('race').hidden=true;
-  get('welcome').hidden=false;
-  get('solo').focus();
+const menu=get('menu');
+let destination=null;
+function showOptions(){
+  get('options').hidden=false;
+  get('confirm').hidden=true;
+  get('menuError').textContent='';
+  get('resume').textContent=room?'Weiterspielen':'Schließen';
+  get('home').hidden=!room&&!code;
+  get('home').textContent=solo?'Spiel beenden · Zur Startseite':room?'Spiel verlassen · Zur Startseite':'Zur Startseite';
+  get('lobby').hidden=!room||solo||room.phase==='lobby'||!room.players[0]?.you;
+}
+function openMenu(){
+  showOptions();
+  menu.showModal();
+}
+get('openMenu').onclick=openMenu;
+document.querySelector('.brand').onclick=event=>{
+  if(room){event.preventDefault();openMenu();}
+};
+get('resume').onclick=()=>menu.close();
+get('no').onclick=showOptions;
+function confirmExit(target){
+  if(!room){location.replace('/');return;}
+  destination=target;
+  get('options').hidden=true;
+  get('confirm').hidden=false;
+  const abort=target==='lobby';
+  get('question').textContent=abort?'Alle kehren zur Lobby zurück. Der Einladungslink bleibt gültig.':
+    solo?'Dein Solorennen endet. Der Spielstand geht verloren.':
+    room.phase==='race'&&room.players.length===2?'Du steigst aus. Die andere Person kehrt in die Lobby zurück.':
+    'Du gibst deinen Platz frei und kehrst zur Startseite zurück.';
+  get('yes').textContent=abort?(room.phase==='race'?'Rennen für alle abbrechen':'Zur Lobby'):solo?'Spiel beenden':'Spiel verlassen';
+  get('no').focus();
+}
+get('home').onclick=()=>confirmExit('home');
+get('lobby').onclick=()=>confirmExit('lobby');
+get('yes').onclick=async()=>{
+  if(solo){
+    clearTimeout(soloTimer);
+    location.replace('/');
+    return;
+  }
+  const leave=destination==='home';
+  get('yes').disabled=true;
+  try{
+    const command=leave?'leave':room.phase==='finished'?'again':'abort';
+    const data=await request('/api/room/'+code,{action:command,version:room.version});
+    if(leave){
+      try{localStorage.removeItem(key());}catch{}
+      location.replace('/');
+    }else{
+      render(data.room);
+      menu.close();
+    }
+  }catch(e){
+    showOptions();
+    get('menuError').textContent=e.message;
+  }finally{get('yes').disabled=false;}
 };
 get('entry').onsubmit=async event=>{
   event.preventDefault();
@@ -183,6 +251,7 @@ async function refresh(){
 refresh();
 if(!document.fullscreenEnabled)get('full').hidden=true;
 get('full').onclick=async()=>{
+  menu.close();
   try{
     if(document.fullscreenElement)await document.exitFullscreen();
     else await document.documentElement.requestFullscreen();

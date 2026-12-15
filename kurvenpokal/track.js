@@ -133,7 +133,9 @@ function woodland(scene,random,samples,clock,focus){
     const angle=random()*6.28;
     const x=p.x+Math.sin(angle)*3.94,z=p.z+Math.cos(angle)*3.94;
     if(x>30||x< -45&&z>10||samples.some(q=>(q.x-x)**2+(q.z-z)**2<11))continue;
-    add(leaf,x,.095,z,.07+random()*.19,.14+random()*.21,random()<.08?'#ffd044':'#80a93d');
+    const blossom=random();
+    const paint=blossom<.06?'#ffcd32':blossom<.12?'#fff5cd':blossom<.15?'#e77665':'#80a93d';
+    add(leaf,x,.095,z,.07+random()*.19,.14+random()*.21,paint);
   }
   for(const [geo,items] of batches){
     const material=new T.MeshLambertMaterial();
@@ -143,10 +145,17 @@ function woodland(scene,random,samples,clock,focus){
       shader.vertexShader='uniform float uTime; uniform vec3 uFocus;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         vec3 transformed=position;
         vec3 anchor=instanceMatrix[3].xyz;
-        vec2 ray=cameraPosition.xz-uFocus.xz;
-        float projection=clamp(dot(anchor.xz-uFocus.xz,ray)/max(.001,dot(ray,ray)),0.,1.);
-        float clearance=length(anchor.xz-(uFocus.xz+ray*projection));
-        float reveal=mix(smoothstep(3.2,5.9,clearance),1.,smoothstep(10.,28.,cameraPosition.y));
+        vec3 line=uFocus+vec3(0.,.75,0.)-cameraPosition;
+        vec2 ground=line.xz;
+        float along=clamp(dot(anchor.xz-cameraPosition.xz,ground)/max(.001,dot(ground,ground)),0.,1.);
+        vec3 nearPoint=cameraPosition+along*line;
+        float gap=length(nearPoint.xz-anchor.xz);
+        float top=anchor.y+instanceMatrix[1].y;
+        float width=length(instanceMatrix[0].xyz);
+        float lateral=smoothstep(width+1.6,width+3.1,gap);
+        float above=smoothstep(top+1.1,top+2.6,nearPoint.y);
+        float reveal=max(lateral,above);
+        if(cameraPosition.y>80.)reveal=1.;
         transformed*=reveal;
         transformed.y-=(1.-reveal)*(anchor.y+.2)/instanceMatrix[1].y;
         transformed.x+=.025*anchor.y*sin(uTime*1.8+anchor.x*.54+anchor.z*.28);
@@ -236,8 +245,10 @@ function controls(canvas){
   }
   function zoom(factor){
     view.touched=true;
-    view.zoom=T.MathUtils.clamp(view.zoom*factor,.48,5);
+    view.zoom=T.MathUtils.clamp(view.zoom*factor,.55,3.8);
   }
+  document.getElementById('near').onclick=()=>zoom(.8);
+  document.getElementById('far').onclick=()=>zoom(1.25);
   canvas.onpointerdown=e=>{
     canvas.setPointerCapture(e.pointerId);
     fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -250,8 +261,8 @@ function controls(canvas){
     fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(before)zoom(before/Math.max(1,distance()));
     else{
-      view.yaw-=(e.clientX-prior.x)*.009;
-      view.tilt=T.MathUtils.clamp(view.tilt+(e.clientY-prior.y)*.007,.6,3);
+      view.yaw-=(e.clientX-prior.x)*.006;
+      view.tilt=T.MathUtils.clamp(view.tilt+(e.clientY-prior.y)*.005,.72,2.7);
     }
   };
   canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=e=>fingers.delete(e.pointerId);
@@ -322,7 +333,7 @@ function roadster(color,seat){
 export function attachTrack(canvas){
   const renderer=new T.WebGLRenderer({canvas,antialias:true});
   renderer.outputEncoding=T.sRGBEncoding;
-  renderer.setPixelRatio(Math.min(2,devicePixelRatio));
+  renderer.setPixelRatio(Math.min(matchMedia('(pointer: coarse)').matches?1.5:2,devicePixelRatio));
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.1,1200);
   scene.background=new T.Color('#152e39');
   const sky=document.createElement('canvas');sky.width=2;sky.height=512;
@@ -386,10 +397,36 @@ export function attachTrack(canvas){
   const rollDice=makeDice(scene);
   for(const [x,z] of [[-21,-9],[11,-24],[21,4],[-14,-26]]){
     part(scene,cube,'#f7d399',x,1,z,4,2,2.6);
+    part(scene,cube,'#64372a',x,.77,z+1.32,.7,1.54,.08);
+    part(scene,cube,'#96523e',x+1.3,2.91,z-.42,.48,1.5,.46);
+    part(scene,cube,'#4e342e',x+1.3,3.68,z-.42,.62,.18,.61);
     for(const side of [-1,1]){
       part(scene,cube,'#b34c31',x,2.55,z+side*.77,4.6,.24,2).rotation.x=side*.57;
       part(scene,cube,'#245467',x+side,1,z+1.31,.75,.9,.05);
+      part(scene,cube,'#fff0c1',x+side,1,z+1.36,.06,.92,.05);
+      part(scene,cube,'#fff0c1',x+side,1,z+1.36,.76,.06,.05);
+      part(scene,cube,'#88482d',x+side,.51,z+1.4,.95,.18,.22);
     }
+  }
+  // Check rigid scenery separately from the instanced trees.
+  const scenery=scene.children.filter(obj=>obj.visible&&obj.isMesh&&!obj.isInstancedMesh&&obj!==board&&obj.position.y>0&&obj.position.length()<75);
+  const sight=new T.Line3(),nearest=new V();
+  const bounds=scenery.map(obj=>{
+    obj.updateMatrixWorld();
+    return new T.Box3().setFromObject(obj).expandByScalar(.78);
+  });
+  const sightRay=new T.Ray();
+  function clearSight(car){
+    sight.start.copy(camera.position);
+    sight.end.copy(car.position).y+=.74;
+    sightRay.origin.copy(sight.start);
+    sight.delta(sightRay.direction).normalize();
+    const length=sight.distanceSq();
+    scenery.forEach((obj,i)=>{
+      const box=bounds[i];
+      obj.visible=overview||(!box.containsPoint(sight.start)&&
+        (!sightRay.intersectBox(box,nearest)||nearest.distanceToSquared(sight.start)>length));
+    });
   }
   const cars=colors.map(roadster);scene.add(...cars);
   const indicator=new T.Mesh(new T.RingGeometry(1.49,1.56,56),new T.MeshBasicMaterial({color:0xffda73,transparent:true,opacity:.85}));
@@ -400,7 +437,11 @@ export function attachTrack(canvas){
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const begin=performance.now();
 
+  const panel=document.querySelector('.panel');
+  const header=document.querySelector('header');
+  const mobile=matchMedia('(max-width:740px),(max-height:530px)');
   let previousFrame=0,dirty=true;
+  new ResizeObserver(()=>{dirty=true;}).observe(panel);
   function frame(now){
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(!w||!h)return;
@@ -413,7 +454,13 @@ export function attachTrack(canvas){
     }
     if(canvas.width!==Math.floor(w*renderer.getPixelRatio())||canvas.height!==Math.floor(h*renderer.getPixelRatio()))renderer.setSize(w,h,false);
     camera.aspect=w/h;
-    const portrait=w<h||w<=740&&h>530;
+    const portrait=mobile.matches&&(w<h||h>530);
+    const panelRect=panel.getBoundingClientRect();
+    const right=portrait?w:panelRect.left;
+    const top=header.offsetHeight;
+    const bottom=portrait?panelRect.top:mobile.matches&& !overview?h-56:h;
+    const available=Math.max(120,bottom-top);
+    const centerY=top+available*.5;
     const elapsed=(now-begin)/1000;
     const age=move?now-move.start:Infinity;
     clock.value=reduced.matches?0:elapsed;
@@ -456,9 +503,9 @@ export function attachTrack(canvas){
     drawMap(cars,selected);
     rollDice(move,age,selected);
     const target=selected.position.clone();
-    if(!move)target.z+=1;
+    if(!players.length)target.z+=1;
     const offset=new V(7,4.1,7.7).multiplyScalar(portrait?1.52:1.13);
-    if(move&&t<1&&move.from!==move.landed){
+    if(move&&t>0&&t<1&&move.from!==move.landed&&!view.touched&&!mobile.matches){
       const car=cars[move.seat],angle=-car.rotation.y;
       const chase=new V(-Math.cos(angle)*8-Math.sin(angle)*3,4,-Math.sin(angle)*8+Math.cos(angle)*3);
       offset.lerp(chase,Math.sin(t*Math.PI)**2);
@@ -469,27 +516,41 @@ export function attachTrack(canvas){
       offset.y+=3;
       target.add(new V(1,0,0).applyAxisAngle(new V(0,1,0),selected.rotation.y));
     }
+    if(mobile.matches){
+      offset.y=Math.max(offset.y,portrait?10:7);
+      offset.multiplyScalar(T.MathUtils.clamp(h/available*.74,.88,1.45));
+    }
     offset.applyAxisAngle(new V(0,1,0),view.yaw).multiplyScalar(view.zoom);
     offset.y*=view.tilt;
     const destination=target.clone().add(offset);
     if(overview){
-      target.set(0,0,0);destination.set(0,Math.max(96,190/Math.max(.25,(w-350)/h)),.01);
-      if(portrait)destination.set(0,Math.max(360,96/camera.aspect),.01);
+      target.set(0,0,0);
+      const width=portrait?68:134;
+      const height=portrait?134:68;
+      const distance=Math.max(width*h/right,height*h/available)/(2*Math.tan(camera.fov*Math.PI/360));
+      destination.set(0,distance,.01);
     }else if(!reduced.matches&&!move&&!view.touched&&elapsed<4.2){
       const f=1-Math.pow(1-elapsed/4.2,3);
       target.lerp(new V(23,0,-4),1-f);
       destination.lerp(new V(35,68,46),1-f);
     }
-    const ease=reduced.matches||overview||elapsed<.2?1:age<1650?.31:.14;
-    focus.lerp(target,ease);eye.lerp(destination,ease);
+    const ease=reduced.matches||overview||elapsed<.2||eye.distanceTo(destination)>45?1:age<1650?.31:.14;
+    eye.sub(focus).lerp(offset,ease);
+    focus.lerp(target,ease);
+    if(overview||(!view.touched&&!move&&elapsed<4.2&&!reduced.matches)){
+      eye.copy(destination);
+    }else{
+      eye.add(focus);
+    }
     camera.position.copy(eye);camera.up.set(0,1,0);
     if(overview&&portrait)camera.up.set(1,0,0);
     camera.lookAt(focus);
-    camera.setViewOffset(w,h,portrait?0:Math.min(w*.17,175),portrait?h*(overview?.105:.135):0,w,h);
+    camera.setViewOffset(w,h,(w-right)/2,h/2-centerY,w,h);
+    clearSight(selected);
     scene.fog=overview?null:mist;
     renderer.render(scene,camera);
   }
-  const mist=new T.FogExp2('#ffedce',.012);
+  const mist=new T.FogExp2('#e9ebd9',.006);
   renderer.setAnimationLoop(frame);
   return {
     toggle(){dirty=true;overview=!overview;return overview;},
