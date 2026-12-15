@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>Autorennen wie noch nie – 3D Brettspiel (Hugo Gräfe Verlag)</title>
+<title>Autorennen wie noch nie – Photorealistic 3D Tabletop Edition</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Caveat+Brush&family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -13,52 +13,50 @@
     --ink: #1c1917;
     --red: #b91c1c;
     --gold: #d97706;
-    --forest: #1e3a2f;
-    --glass: rgba(246, 239, 226, 0.92);
+    --glass: rgba(248, 242, 231, 0.92);
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
   html, body {
     margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
-    background: #d8cfc0; font-family: 'Plus Jakarta Sans', sans-serif; color: var(--ink);
+    background: #2b2118; font-family: 'Plus Jakarta Sans', sans-serif; color: var(--ink);
   }
   #canvas-container {
     position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1;
   }
-  /* Aquarell-Vignette */
-  .watercolor-vignette {
+  .cinematic-vignette {
     position: fixed; inset: 0; pointer-events: none; z-index: 2;
-    box-shadow: inset 0 0 90px rgba(45, 35, 25, 0.28);
+    box-shadow: inset 0 0 110px rgba(18, 12, 8, 0.42);
   }
 
-  /* Titel- & Lobby-Overlay im Retro-Aquarell-Schachtelstil */
+  /* START- & MULTIPLAYER-LOBBY */
   #lobby-screen {
     position: fixed; inset: 0; z-index: 20;
     display: flex; align-items: center; justify-content: center;
-    padding: 16px;
-    background: radial-gradient(circle at 50% 35%, rgba(246, 239, 226, 0.88), rgba(215, 203, 184, 0.96));
-    backdrop-filter: blur(6px);
+    padding: 14px;
+    background: radial-gradient(circle at 50% 35%, rgba(246, 239, 226, 0.78), rgba(43, 33, 24, 0.88));
+    backdrop-filter: blur(8px);
     overflow-y: auto;
   }
   .box-cover-card {
     width: 100%; max-width: 520px;
-    background: linear-gradient(165deg, #fbf7ef 0%, #efe5d3 100%);
+    background: linear-gradient(165deg, #fcf8f0 0%, #ede2cf 100%);
     border: 3px solid #292524;
-    border-radius: 18px;
-    box-shadow: 0 22px 55px rgba(28, 25, 23, 0.35), inset 0 0 0 4px #d6c7b2;
-    padding: 20px;
+    border-radius: 20px;
+    box-shadow: 0 26px 65px rgba(0, 0, 0, 0.55), inset 0 0 0 4px #d6c7b2;
+    padding: 18px;
     position: relative;
-    max-height: 94vh;
+    max-height: 95vh;
     overflow-y: auto;
   }
   .cover-banner {
     position: relative;
-    border-radius: 12px;
+    border-radius: 13px;
     overflow: hidden;
     border: 2px solid #44403c;
-    background: linear-gradient(180deg, #b8cde0 0%, #dfe7ec 52%, #9aa39c 53%, #6e7570 100%);
-    padding: 12px 14px 10px;
-    margin-bottom: 14px;
-    box-shadow: inset 0 0 24px rgba(0,0,0,0.12);
+    background: linear-gradient(180deg, #9ebbd4 0%, #dce6ed 52%, #929c95 53%, #5f6661 100%);
+    padding: 11px 14px 8px;
+    margin-bottom: 12px;
+    box-shadow: inset 0 0 28px rgba(0,0,0,0.16);
   }
   .publisher-badge {
     display: inline-block;
@@ -67,20 +65,20 @@
   }
   .brush-title {
     font-family: 'Caveat Brush', cursive;
-    font-size: clamp(34px, 7vw, 48px);
+    font-size: clamp(32px, 7vw, 46px);
     line-height: 0.95;
     color: #141210;
-    margin: 6px 0 4px;
-    text-shadow: 2px 2px 0 rgba(255,255,255,0.65);
+    margin: 5px 0 3px;
+    text-shadow: 2px 2px 0 rgba(255,255,255,0.7);
     transform: rotate(-1.5deg);
   }
   .cover-illustration {
-    width: 100%; height: 112px; display: block; margin-top: 2px;
+    width: 100%; height: 105px; display: block;
   }
 
   .tabs {
     display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
-    background: #e2d6c3; padding: 4px; border-radius: 10px; margin-bottom: 12px;
+    background: #e2d6c3; padding: 4px; border-radius: 10px; margin-bottom: 11px;
     border: 1px solid #c2b29b;
   }
   .tab-btn {
@@ -88,13 +86,13 @@
     font-weight: 700; font-size: 13px; color: #57534e; cursor: pointer; transition: 0.2s;
   }
   .tab-btn.active {
-    background: #1c1917; color: #fbf7ef; box-shadow: 0 3px 8px rgba(0,0,0,0.2);
+    background: #1c1917; color: #fbf7ef; box-shadow: 0 3px 8px rgba(0,0,0,0.22);
   }
 
-  .field-group { margin-bottom: 11px; }
+  .field-group { margin-bottom: 10px; }
   .field-label {
     display: block; font-size: 11px; font-weight: 800; text-transform: uppercase;
-    letter-spacing: 0.06em; color: #57534e; margin-bottom: 5px;
+    letter-spacing: 0.06em; color: #57534e; margin-bottom: 4px;
   }
   input[type="text"], select {
     width: 100%; padding: 10px 12px; border-radius: 9px;
@@ -105,12 +103,12 @@
     display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px;
   }
   .car-chip {
-    border: 2px solid #bca990; border-radius: 10px; padding: 7px 4px;
+    border: 2px solid #bca990; border-radius: 10px; padding: 6px 3px;
     background: #fffdf9; cursor: pointer; text-align: center; transition: 0.15s;
   }
   .car-chip.selected {
     border-color: #b91c1c; background: #fef2f2; transform: translateY(-2px);
-    box-shadow: 0 4px 10px rgba(185, 28, 28, 0.22);
+    box-shadow: 0 4px 10px rgba(185, 28, 28, 0.24);
   }
   .car-dot {
     width: 22px; height: 22px; border-radius: 50%; margin: 0 auto 3px;
@@ -123,7 +121,6 @@
     background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%);
     color: #fff; font-weight: 800; font-size: 15px; letter-spacing: 0.02em;
     cursor: pointer; box-shadow: 0 6px 16px rgba(153, 27, 27, 0.35);
-    transition: transform 0.12s;
   }
   .btn-primary:active { transform: scale(0.98); }
   .btn-secondary {
@@ -138,7 +135,7 @@
   }
 
   .player-list-box {
-    background: rgba(255,255,255,0.65); border: 1px solid #cbbba4;
+    background: rgba(255,255,255,0.72); border: 1px solid #cbbba4;
     border-radius: 10px; padding: 8px 10px; margin: 8px 0; font-size: 13px;
   }
   .player-row {
@@ -147,7 +144,7 @@
   }
   .player-row:last-child { border-bottom: none; }
 
-  /* In-Game HUD */
+  /* IN-GAME HUD */
   #hud {
     position: fixed; inset: 0; pointer-events: none; z-index: 10;
     display: none; flex-direction: column; justify-content: space-between;
@@ -160,8 +157,8 @@
   .scoreboard {
     background: var(--glass); border: 2px solid #292524; border-radius: 12px;
     padding: 7px 10px; backdrop-filter: blur(8px);
-    box-shadow: 0 6px 18px rgba(0,0,0,0.18);
-    max-width: 66%;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.25);
+    max-width: 65%;
   }
   .sb-item {
     display: flex; align-items: center; gap: 6px; font-size: 12px; padding: 2px 0;
@@ -183,7 +180,7 @@
     max-width: 540px; width: 100%; margin: 0 auto;
     background: var(--glass); border: 2px solid #292524; border-radius: 16px;
     padding: 11px 13px; backdrop-filter: blur(10px);
-    box-shadow: 0 10px 28px rgba(0,0,0,0.25);
+    box-shadow: 0 10px 28px rgba(0,0,0,0.32);
   }
   .status-banner {
     font-size: 13px; font-weight: 700; margin-bottom: 8px; line-height: 1.35;
@@ -227,7 +224,7 @@
   }
   .bank-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
-  /* Regel-Modal */
+  /* REGELWERK MODAL */
   #rules-modal {
     position: fixed; inset: 0; z-index: 40; background: rgba(20, 18, 16, 0.72);
     display: none; align-items: center; justify-content: center; padding: 16px;
@@ -243,16 +240,15 @@
 <body>
 
 <div id="canvas-container"></div>
-<div class="watercolor-vignette"></div>
+<div class="cinematic-vignette"></div>
 
 <!-- START- & MULTIPLAYER-LOBBY -->
 <div id="lobby-screen">
   <div class="box-cover-card">
     <div class="cover-banner">
-      <span class="publisher-badge">Hugo Gräfe Verlag · Original 3D Edition</span>
+      <span class="publisher-badge">Hugo Gräfe Verlag · Photorealistic 3D Edition</span>
       <div class="brush-title">Autorennen wie noch nie</div>
-      <!-- Aquarell-Vektor-Illustration des roten Škoda Octavia YG 52-54 -->
-      <svg class="cover-illustration" viewBox="0 0 460 115" xmlns="http://www.w3.org/2000/svg">
+      <svg class="cover-illustration" viewBox="0 0 460 110" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <linearGradient id="carBody" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stop-color="#ef4444"/>
@@ -265,30 +261,22 @@
             <stop offset="100%" stop-color="#64748b"/>
           </linearGradient>
         </defs>
-        <!-- Staubwolke / Aquarell-Spritzer -->
-        <ellipse cx="140" cy="96" rx="125" ry="13" fill="rgba(120,113,108,0.35)"/>
-        <ellipse cx="320" cy="94" rx="95" ry="10" fill="rgba(87,83,78,0.28)"/>
-        <!-- Verfolger-Wagen im Hintergrund -->
-        <g transform="translate(42, 48) scale(0.55)">
+        <ellipse cx="140" cy="94" rx="125" ry="12" fill="rgba(120,113,108,0.35)"/>
+        <ellipse cx="320" cy="92" rx="95" ry="10" fill="rgba(87,83,78,0.28)"/>
+        <g transform="translate(42, 46) scale(0.55)">
           <rect x="0" y="18" width="90" height="26" rx="10" fill="#475569"/>
           <path d="M16 18 L28 4 L64 4 L76 18 Z" fill="#94a3b8"/>
           <circle cx="20" cy="44" r="10" fill="#1c1917"/>
           <circle cx="70" cy="44" r="10" fill="#1c1917"/>
         </g>
-        <!-- Roter Škoda Octavia im Vordergrund -->
-        <g transform="translate(135, 14)">
-          <!-- Reifen -->
+        <g transform="translate(135, 12)">
           <ellipse cx="45" cy="76" rx="22" ry="16" fill="#1c1917"/>
           <ellipse cx="45" cy="76" rx="11" ry="8" fill="#e2e8f0"/>
           <ellipse cx="195" cy="68" rx="18" ry="14" fill="#1c1917"/>
-          <!-- Karosserie -->
           <path d="M22 52 Q28 24 85 22 L155 20 Q205 22 222 46 L226 68 Q140 78 22 72 Z" fill="url(#carBody)" stroke="#450a0a" stroke-width="2"/>
-          <!-- Kabine & Windschutzscheibe -->
           <path d="M78 23 L102 5 L164 6 L186 24 Z" fill="#e0f2fe" stroke="#334155" stroke-width="2"/>
           <line x1="132" y1="6" x2="128" y2="23" stroke="#334155" stroke-width="2.5"/>
-          <!-- Fahrer -->
           <circle cx="114" cy="16" r="5" fill="#fed7aa"/>
-          <!-- Chrom-Kühlergrill -->
           <rect x="44" y="42" width="52" height="20" rx="8" fill="url(#chrome)" stroke="#334155" stroke-width="1.5"/>
           <g stroke="#334155" stroke-width="1.3">
             <line x1="52" y1="44" x2="52" y2="60"/><line x1="58" y1="44" x2="58" y2="60"/>
@@ -296,10 +284,8 @@
             <line x1="76" y1="44" x2="76" y2="60"/><line x1="82" y1="44" x2="82" y2="60"/>
             <line x1="88" y1="44" x2="88" y2="60"/>
           </g>
-          <!-- Runde Scheinwerfer -->
           <circle cx="32" cy="48" r="9" fill="#fef9c3" stroke="#475569" stroke-width="2"/>
           <circle cx="108" cy="46" r="10" fill="#fef9c3" stroke="#475569" stroke-width="2"/>
-          <!-- Chrom-Stoßstange & Kennzeichen YG 52-54 -->
           <path d="M18 65 Q70 72 126 65" fill="none" stroke="url(#chrome)" stroke-width="5" stroke-linecap="round"/>
           <rect x="52" y="64" width="42" height="10" rx="2" fill="#f8fafc" stroke="#1e293b" stroke-width="1"/>
           <text x="73" y="71.5" font-size="6.5" font-weight="800" text-anchor="middle" fill="#0f172a">YG 52-54</text>
@@ -391,21 +377,21 @@
 <!-- REGELWERK MODAL -->
 <div id="rules-modal" onclick="if(event.target===this) toggleRules(false)">
   <div class="rules-card">
-    <h2>📜 Originalregeln – Autorennen wie noch nie</h2>
+    <h2>📜 Spielregeln – Autorennen wie noch nie</h2>
     <ul>
       <li><strong>Start:</strong> Es wird immer mit 3 Würfeln gespielt. Man benötigt <strong>2 Sechsen</strong>: Mit der ersten 6 stellt man seinen Wagen auf den Startplatz, mit der zweiten 6 rückt man an die Startlinie vor.</li>
-      <li><strong>Zählweise im Rennen:</strong> Nur <strong>Einsen (= 100 km)</strong> und <strong>Fünfen (= 50 km)</strong> zählen! Man legt gewürfelte 1er und 5er beiseite und darf mit den restlichen Würfeln weiterwürfeln, solange mindestens eine 1 oder 5 fällt. Wirft man keine 1 oder 5, verfällt der Wurf (oder man fährt vorher mit „Fahren“).</li>
-      <li><strong>Dreier-Pasch (auf einen Wurf):</strong> Drei 1er = <strong>500 km</strong>, drei 2er = <strong>400 km</strong>, drei 3er/4er/5er/6er = <strong>300 km</strong> – danach darf man alle 3 Würfel erneut aufnehmen!</li>
-      <li><strong>Die 12 Hindernisse auf der Strecke:</strong>
+      <li><strong>Zählweise im Rennen:</strong> Nur <strong>Einsen (= 100 km)</strong> und <strong>Fünfen (= 50 km)</strong> zählen! Gewürfelte 1er und 5er werden beiseitegelegt; solange mindestens eine 1 oder 5 fällt, darf weitergewürfelt werden.</li>
+      <li><strong>Dreier-Pasch (auf einen Wurf):</strong> Drei 1er = <strong>500 km</strong>, drei 2er = <strong>400 km</strong>, drei 3er/4er/5er/6er = <strong>300 km</strong> – danach darf man alle 3 Würfel erneut werfen!</li>
+      <li><strong>Die 12 Stationen & Straffelder:</strong>
         <br>1 (250 km): Reifenpanne – 1× aussetzen.
         <br>2 (1250 km): Parkverbot am Chemiewerk – 2× aussetzen.
         <br>3 (2150 km): Vergaserschaden – 5 Spielmarken in die Kasse.
         <br>4 (2450 km): Spurtprämie – Vorrücken bis <strong>3000 km</strong>!
-        <br>5 (3650 km): Werkstatt-Panne – Warten, bis der nächste Wagen überholt (der Letzte setzt nur 1× aus).
+        <br>5 (3650 km): Werkstatt-Panne – Warten, bis der nächste Wagen überholt (Letzter setzt nur 1× aus).
         <br>6 (3850 km): Weg fragen beim Förster – 1× aussetzen & 5 Marken zahlen.
         <br>7 (4550 km): Frisch getankt – Vorrücken bis vor den nächsten Wagen (oder nochmal würfeln).
-        <br>8 (5050 km): Raststätte „Försterei“ (Alkohol) – Führerscheinentzug, scheidet aus!
-        <br>9 (5350 km): Wildwechsel (Reh) – Zurück auf Punkt 8 (ohne Alkohol-Strafe).
+        <br>8 (5050 km): <strong>Raststätte „Försterei“ (Schlemmer-Pause!)</strong> – Du verdrückst 3 Portionen Wildschweinbraten mit Klößen, fällst ins Fresskoma, zahlst <strong>5 Marken Zeche</strong> und musst <strong>2× aussetzen</strong> (kein Ausschluss mehr!).
+        <br>9 (5350 km): Wildwechsel (Reh) – Zurück auf Punkt 8 (ohne Zeche).
         <br>10 (5750 km): Halteverbot auf der Brücke – Zurück hinter den nächsten Wagen (oder 5 Marken).
         <br>11 (6300 km): Halteverbot – 2× aussetzen.
         <br>12 (7350 km): Kerzenschaden – Warten, bis alle anderen Wagen überholt haben.
@@ -420,30 +406,30 @@
 // 1. KONSTANTEN & STRECKENGEOMETRIE (160 Felder = 0 bis 8000 km)
 // ============================================================================
 const CAR_COLORS = [
-  { id: 'red',    name: 'Rot',     hex: '#dc2626', accent: '#fca5a5' },
-  { id: 'blue',   name: 'Blau',    hex: '#2563eb', accent: '#93c5fd' },
-  { id: 'mint',   name: 'Mint',    hex: '#10b981', accent: '#a7f3d0' },
-  { id: 'yellow', name: 'Gelb',    hex: '#eab308', accent: '#fef08a' },
-  { id: 'black',  name: 'Schwarz', hex: '#1e293b', accent: '#94a3b8' },
-  { id: 'white',  name: 'Weiß',    hex: '#f8fafc', accent: '#cbd5e1' }
+  { id: 'red',    name: 'Rot',     hex: '#b91c1c', roof: '#fef2f2' },
+  { id: 'blue',   name: 'Blau',    hex: '#1d4ed8', roof: '#eff6ff' },
+  { id: 'mint',   name: 'Mint',    hex: '#059669', roof: '#ecfdf5' },
+  { id: 'yellow', name: 'Gelb',    hex: '#d97706', roof: '#fefce8' },
+  { id: 'black',  name: 'Schwarz', hex: '#18181b', roof: '#e2e8f0' },
+  { id: 'white',  name: 'Weiß',    hex: '#f1f5f9', roof: '#991b1b' }
 ];
 
-// Kontrollpunkte der kurvigen Rennstrecke auf dem Brett (X: -14..14, Z: -28..28)
+// Kontrollpunkte exakt abgestimmt auf Brücken & Flüsse (kein Wasser über der Straße!)
 const TRACK_CONTROL_POINTS = [
   [ 5.2,  21.5], // 0 km START
   [ 5.2,  14.0], // 250 km (Nr. 1 Reifenpanne)
   [ 5.2,   5.0], // 500 km
   [ 5.6,  -5.0], // 1000 km
   [ 6.0, -14.5], // 1250 km (Nr. 2 Chemiewerk)
-  [ 3.8, -21.5], // 1500 km Flussbogen
-  [-1.2, -20.5], // 1800 km Steinbrücke
+  [ 3.8, -21.2], // 1500 km Flussbogen (Nordbrücke überquert Fluss!)
+  [-1.2, -20.5], // 1800 km
   [-3.8, -14.0], // 2000 km
   [-2.6,  -6.5], // 2150 km (Nr. 3 Telefonzelle)
   [-0.5,   1.0], // 2450 km (Nr. 4 Rennleiter)
   [ 1.2,   9.5], // 2750 km
   [ 0.5,  17.5], // 3000 km (Spurtprämie Ziel)
   [-4.2,  21.0], // 3250 km
-  [-6.8,  16.5], // 3400 km Auffahrt Brücke
+  [-6.8,  16.5], // 3400 km Auffahrt Überführungsbrücke
   [-4.2,  13.2], // 3500 km Überführungsbrücke (erhöht!)
   [-1.5,  16.2], // 3650 km (Nr. 5 Werkstatt)
   [-4.8,  23.8], // 3850 km (Nr. 6 Förster)
@@ -452,11 +438,11 @@ const TRACK_CONTROL_POINTS = [
   [-8.6,   4.0], // 4800 km
   [-8.2,  -4.5], // 5000 km (Nr. 8 Försterei)
   [-9.5, -13.0], // 5350 km (Nr. 9 Wildwechsel)
-  [-10.4,-20.5], // 5500 km
-  [-7.5, -25.2], // 5750 km (Nr. 10 Brücke & Zeltplatz)
-  [-1.5, -25.6], // 6000 km Nordkurve
-  [ 5.8, -24.8], // 6300 km (Nr. 11 Halteverbot)
-  [ 10.2,-21.0], // 6500 km Ostkurve
+  [-10.4,-20.2], // 5500 km
+  [-7.5, -24.8], // 5750 km (Nr. 10 Brücke über Gebirgsbach)
+  [-1.5, -25.4], // 6000 km Nordkurve
+  [ 5.8, -24.6], // 6300 km (Nr. 11 Halteverbot)
+  [ 10.2,-20.8], // 6500 km Ostkurve
   [ 10.6,-10.0], // 6800 km
   [ 10.6,  0.0], // 7000 km
   [ 10.6, 10.0], // 7350 km (Nr. 12 Kerzenschaden)
@@ -465,15 +451,15 @@ const TRACK_CONTROL_POINTS = [
 ];
 
 const OBSTACLES = {
-  5:   { nr: 1, title: 'Reifenpanne!', desc: 'Radwechsel erforderlich – 1× aussetzen.' },
-  25:  { nr: 2, title: 'Parkverbot am Chemiewerk!', desc: 'Besichtigung dauert – 2× aussetzen.' },
+  5:   { nr: 1, title: 'Reifenpanne!', desc: 'Radwechsel am Straßenrand – 1× aussetzen.' },
+  25:  { nr: 2, title: 'Parkverbot am Chemiewerk!', desc: 'Werksbesichtigung dauert – 2× aussetzen.' },
   43:  { nr: 3, title: 'Vergaserschaden!', desc: 'Hilfsdienst telefonisch rufen – 5 Spielmarken in die Kasse.' },
   49:  { nr: 4, title: 'Spurtprämie gewonnen!', desc: 'Das Schiedsgericht entscheidet: Vorrücken bis 3000 km!' },
   73:  { nr: 5, title: 'Werkstatt-Panne!', desc: 'Warten, bis der nächste Wagen überholt (Letzter setzt nur 1× aus).' },
   77:  { nr: 6, title: 'Nach dem Weg fragen!', desc: 'Trinkgeld an den Förster: 1× aussetzen & 5 Spielmarken zahlen.' },
   91:  { nr: 7, title: 'Frisch getankt!', desc: 'Vorrücken bis vor den nächsten Wagen (oder nochmal würfeln).' },
-  101: { nr: 8, title: 'Raststätte „Försterei“!', desc: 'Dem Alkohol nicht widerstanden – Führerscheinentzug (scheidet aus)!' },
-  107: { nr: 9, title: 'Wildwechsel!', desc: 'Reh angefahren – abliefern in der „Försterei“ (zurück auf Punkt 8).' },
+  101: { nr: 8, title: 'Fresskoma in der „Försterei“!', desc: '3 Portionen Wildschweinbraten verdrückt! 5 Marken Zeche zahlen & 2× aussetzen zum Verdauen.' },
+  107: { nr: 9, title: 'Wildwechsel!', desc: 'Reh gestreift – abliefern in der „Försterei“ (zurück auf Punkt 8, ohne Zeche).' },
   115: { nr: 10, title: 'Halteverbot auf der Brücke!', desc: 'Zurück hinter den nächsten Wagen (oder 5 Spielmarken).' },
   126: { nr: 11, title: 'Halteverbot übersehen!', desc: 'Zweimal aussetzen.' },
   147: { nr: 12, title: 'Kerzenschaden kurz vor dem Ziel!', desc: 'Warten, bis alle anderen Wagen überholt haben.' }
@@ -502,25 +488,83 @@ let state = {
 };
 
 // ============================================================================
-// 2. THREE.JS 3D-WELT (AQUARELL-DIORAMA + ALLE 12 STATIONEN)
+// 2. PHOTOREALISTIC 3D MINIATURE DIORAMA ENGINE (THREE.JS PBR + BUMP/SPECULAR)
 // ============================================================================
 let scene, camera, renderer, trackCurve;
 let carMeshes = {};
 let diceMeshes = [];
 let smokeParticles = [];
+let waterMeshes = [];
 let flagMesh = null;
 let fireLight = null;
 let cameraMode = 0; // 0 = Verfolger, 1 = Übersicht, 2 = Helikopter
 let diceAnimTime = 0;
 
+// Prozedurale hochauflösende PBR-Texturen (Holz, Papierkorn, Wasserwellen, Asphalt/Pflaster)
+function createProceduralTextures() {
+  // 1. Eichenholz-Tischplatte (Diffuse + Bump)
+  const woodC = document.createElement('canvas');
+  woodC.width = 512; woodC.height = 512;
+  const wctx = woodC.getContext('2d');
+  wctx.fillStyle = '#4a321f';
+  wctx.fillRect(0, 0, 512, 512);
+  for (let y = 0; y < 512; y += 2) {
+    const wave = Math.sin(y * 0.04) * 14;
+    wctx.fillStyle = y % 4 === 0 ? 'rgba(28, 17, 9, 0.25)' : 'rgba(110, 76, 48, 0.18)';
+    wctx.fillRect(0, y, 512, 2);
+    wctx.beginPath();
+    wctx.strokeStyle = 'rgba(35, 22, 12, 0.22)';
+    wctx.moveTo(0, y + wave * 0.1);
+    wctx.lineTo(512, y - wave * 0.1);
+    wctx.stroke();
+  }
+  const woodTex = new THREE.CanvasTexture(woodC);
+  woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping;
+  woodTex.repeat.set(4, 4);
+
+  // 2. Karton- / Aquarellpapier-Bump-Map für fotorealistische Haptik
+  const paperC = document.createElement('canvas');
+  paperC.width = 512; paperC.height = 512;
+  const pctx = paperC.getContext('2d');
+  pctx.fillStyle = '#808080';
+  pctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 18000; i++) {
+    const v = 110 + Math.floor(Math.random() * 36);
+    pctx.fillStyle = `rgb(${v},${v},${v})`;
+    pctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+  }
+  const paperBump = new THREE.CanvasTexture(paperC);
+  paperBump.wrapS = paperBump.wrapT = THREE.RepeatWrapping;
+  paperBump.repeat.set(8, 14);
+
+  // 3. Wasserwellen-Normal/Bump-Map
+  const waterC = document.createElement('canvas');
+  waterC.width = 256; waterC.height = 256;
+  const watCtx = waterC.getContext('2d');
+  watCtx.fillStyle = '#808080';
+  watCtx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 600; i++) {
+    watCtx.strokeStyle = i % 2 === 0 ? 'rgba(255,255,255,0.22)' : 'rgba(40,40,40,0.22)';
+    watCtx.beginPath();
+    const x = Math.random() * 256, y = Math.random() * 256;
+    watCtx.arc(x, y, 6 + Math.random() * 14, 0, Math.PI);
+    watCtx.stroke();
+  }
+  const waterBump = new THREE.CanvasTexture(waterC);
+  waterBump.wrapS = waterBump.wrapT = THREE.RepeatWrapping;
+  waterBump.repeat.set(4, 4);
+
+  return { woodTex, paperBump, waterBump };
+}
+
 function init3D() {
   const container = document.getElementById('canvas-container');
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xd9e2e8);
-  scene.fog = new THREE.FogExp2(0xd9e2e8, 0.0115);
+  scene.background = new THREE.Color(0xcfdbe3);
+  scene.fog = new THREE.FogExp2(0xcfdbe3, 0.0085);
 
-  camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 220);
-  camera.position.set(0, 34, 34);
+  camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 240);
+  camera.position.set(0, 32, 34);
   camera.lookAt(0, 0, 2);
 
   renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -529,30 +573,38 @@ function init3D() {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 1.12;
+  renderer.physicallyCorrectLights = true;
   container.appendChild(renderer.domElement);
 
-  // Warmes Nachmittags-Aquarelllicht
-  const hemiLight = new THREE.HemisphereLight(0xfffbeb, 0x3f4e3c, 0.85);
+  // Studio- & Nachmittagssonnen-Beleuchtung für plastische Schatten & Glanzlichter
+  const hemiLight = new THREE.HemisphereLight(0xfffbeb, 0x3b4938, 1.45);
   scene.add(hemiLight);
 
-  const dirLight = new THREE.DirectionalLight(0xfff3d6, 1.15);
-  dirLight.position.set(24, 42, 22);
-  dirLight.castShadow = true;
-  dirLight.shadow.mapSize.width = 2048;
-  dirLight.shadow.mapSize.height = 2048;
-  dirLight.shadow.camera.near = 5;
-  dirLight.shadow.camera.far = 110;
-  const d = 32;
-  dirLight.shadow.camera.left = -d;
-  dirLight.shadow.camera.right = d;
-  dirLight.shadow.camera.top = d;
-  dirLight.shadow.camera.bottom = -d;
-  scene.add(dirLight);
+  const sunLight = new THREE.DirectionalLight(0xfff1d0, 2.6);
+  sunLight.position.set(22, 38, 20);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.width = 2048;
+  sunLight.shadow.mapSize.height = 2048;
+  sunLight.shadow.bias = -0.0005;
+  sunLight.shadow.camera.near = 5;
+  sunLight.shadow.camera.far = 110;
+  const d = 31;
+  sunLight.shadow.camera.left = -d;
+  sunLight.shadow.camera.right = d;
+  sunLight.shadow.camera.top = d;
+  sunLight.shadow.camera.bottom = -d;
+  scene.add(sunLight);
 
-  buildBoardAndTrack();
-  buildSceneryDiorama();
-  build3DDice();
+  // Kühles Himmels-Rimlight für metallische Fahrzeugkanten
+  const rimLight = new THREE.DirectionalLight(0xbae6fd, 0.85);
+  rimLight.position.set(-24, 18, -26);
+  scene.add(rimLight);
+
+  const textures = createProceduralTextures();
+  buildBoardAndTrack(textures);
+  buildSceneryDiorama(textures);
+  build3DDice(textures);
 
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -564,74 +616,90 @@ function init3D() {
 }
 
 function getTrackHeightAtT(t) {
-  // Überführungsbrücke bei ca. 3500 km (t ~ 0.4375)
-  const bridgeCenter = 70 / 160;
-  const dist = Math.abs(t - bridgeCenter);
-  if (dist < 0.055) {
-    return Math.cos((dist / 0.055) * (Math.PI / 2)) * 1.65;
+  // 1. Haupt-Überführungsbrücke bei ca. 3500 km (t ~ 70/160 = 0.4375)
+  const bridgeMain = 70 / 160;
+  const dMain = Math.abs(t - bridgeMain);
+  if (dMain < 0.055) {
+    return Math.cos((dMain / 0.055) * (Math.PI / 2)) * 1.75;
+  }
+  // 2. Nord-Flussbrücke bei ca. 1550 km (t ~ 31/160 = 0.194) – führt ÜBER den Fluss!
+  const bridgeNorth = 31 / 160;
+  const dNorth = Math.abs(t - bridgeNorth);
+  if (dNorth < 0.048) {
+    return Math.cos((dNorth / 0.048) * (Math.PI / 2)) * 0.62;
+  }
+  // 3. Gebirgsbach-Brücke bei Nr. 10 / 5750 km (t ~ 115/160 = 0.718) – führt ÜBER den Bach!
+  const bridgeCamp = 115 / 160;
+  const dCamp = Math.abs(t - bridgeCamp);
+  if (dCamp < 0.042) {
+    return Math.cos((dCamp / 0.042) * (Math.PI / 2)) * 0.58;
   }
   return 0;
 }
 
-function buildBoardAndTrack() {
-  // Holzrahmen & Aquarell-Spielfeldplatte
-  const tableGeo = new THREE.BoxGeometry(31, 1.2, 57);
-  const tableMat = new THREE.MeshStandardMaterial({ color: 0x4a3525, roughness: 0.7 });
-  const table = new THREE.Mesh(tableGeo, tableMat);
-  table.position.y = -0.75;
-  table.receiveShadow = true;
-  scene.add(table);
+function buildBoardAndTrack(textures) {
+  // Großer Eichenholz-Tisch unter dem Spielbrett
+  const desk = new THREE.Mesh(
+    new THREE.BoxGeometry(90, 2, 110),
+    new THREE.MeshStandardMaterial({ map: textures.woodTex, roughness: 0.62, metalness: 0.05 })
+  );
+  desk.position.y = -1.6;
+  desk.receiveShadow = true;
+  scene.add(desk);
 
-  // Aquarell-Wiesen- & Waldgrundtextur per Canvas
+  // Edler Mahagoni-Spielbrettrahmen
+  const frame = new THREE.Mesh(
+    new THREE.BoxGeometry(30.6, 0.9, 56.6),
+    new THREE.MeshStandardMaterial({ map: textures.woodTex, color: 0x6b442a, roughness: 0.45 })
+  );
+  frame.position.y = -0.52;
+  frame.castShadow = true;
+  frame.receiveShadow = true;
+  scene.add(frame);
+
+  // Hochauflösende Aquarell-Landschaftstextur (ohne Wasser auf Straßen!)
   const bgCanvas = document.createElement('canvas');
   bgCanvas.width = 1024; bgCanvas.height = 2048;
   const ctx = bgCanvas.getContext('2d');
   const grad = ctx.createLinearGradient(0, 0, 1024, 2048);
-  grad.addColorStop(0, '#2a3c2e');
-  grad.addColorStop(0.5, '#1f2e24');
-  grad.addColorStop(1, '#263829');
+  grad.addColorStop(0, '#2c4230');
+  grad.addColorStop(0.5, '#213325');
+  grad.addColorStop(1, '#283d2b');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 1024, 2048);
 
-  // Feine Aquarell-Pinselstruktur
-  for (let i = 0; i < 420; i++) {
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(74, 107, 78, 0.14)' : 'rgba(20, 30, 22, 0.16)';
+  // Natürliche Wiesen-, Moos- und Waldboden-Schattierungen
+  for (let i = 0; i < 650; i++) {
+    ctx.fillStyle = i % 3 === 0
+      ? 'rgba(82, 118, 84, 0.14)'
+      : (i % 3 === 1 ? 'rgba(42, 66, 45, 0.18)' : 'rgba(138, 125, 86, 0.09)');
     ctx.beginPath();
-    ctx.arc(Math.random() * 1024, Math.random() * 2048, 25 + Math.random() * 65, 0, Math.PI * 2);
+    ctx.arc(Math.random() * 1024, Math.random() * 2048, 22 + Math.random() * 68, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Flussläufe auf die Grundplatte malen
-  ctx.strokeStyle = '#4a8db7';
-  ctx.lineWidth = 78;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(460, 360);
-  ctx.bezierCurveTo(620, 420, 680, 520, 520, 600);
-  ctx.stroke();
-
-  ctx.lineWidth = 54;
-  ctx.beginPath();
-  ctx.moveTo(60, 120);
-  ctx.bezierCurveTo(220, 240, 650, 190, 960, 310);
-  ctx.stroke();
-
-  // START / ZIEL-Feld unten rechts
-  ctx.fillStyle = '#f3ead8';
+  // START / ZIEL-Feld unten rechts mit edlem Gold/Rot-Rahmen
+  ctx.fillStyle = '#f5ede0';
   ctx.fillRect(580, 1810, 360, 185);
   ctx.strokeStyle = '#b91c1c';
   ctx.lineWidth = 10;
   ctx.strokeRect(580, 1810, 360, 185);
   ctx.fillStyle = '#b91c1c';
   ctx.font = 'bold 28px sans-serif';
-  ctx.fillText('START', 645, 1845);
-  ctx.fillText('ZIEL', 835, 1845);
+  ctx.fillText('START', 645, 1848);
+  ctx.fillText('ZIEL', 835, 1848);
 
   const boardTex = new THREE.CanvasTexture(bgCanvas);
-  const boardGeo = new THREE.BoxGeometry(29, 0.3, 55);
-  const boardMat = new THREE.MeshStandardMaterial({ map: boardTex, roughness: 0.85 });
-  const board = new THREE.Mesh(boardGeo, boardMat);
-  board.position.y = -0.15;
+  const board = new THREE.Mesh(
+    new THREE.BoxGeometry(29, 0.28, 55),
+    new THREE.MeshStandardMaterial({
+      map: boardTex,
+      bumpMap: textures.paperBump,
+      bumpScale: 0.015,
+      roughness: 0.82
+    })
+  );
+  board.position.y = -0.14;
   board.receiveShadow = true;
   scene.add(board);
 
@@ -642,11 +710,30 @@ function buildBoardAndTrack() {
   });
   trackCurve = new THREE.CatmullRomCurve3(vecPoints, false, 'catmullrom', 0.35);
 
-  // 160 einzelne Streckenfelder erzeugen
-  const tileGeo = new THREE.BoxGeometry(1.72, 0.14, 0.56);
-  const normalMat = new THREE.MeshStandardMaterial({ color: 0xf4ebd9, roughness: 0.75 });
-  const milestoneMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.65 });
-  const obstacleMat = new THREE.MeshStandardMaterial({ color: 0xfca5a5, roughness: 0.6 });
+  // Durchgehendes Straßenbett unter den Feldern (für nahtlose Optik)
+  const roadMat = new THREE.MeshStandardMaterial({
+    color: 0xded3be,
+    bumpMap: textures.paperBump,
+    bumpScale: 0.012,
+    roughness: 0.72
+  });
+  const normalMat = new THREE.MeshStandardMaterial({
+    color: 0xf7efe0,
+    bumpMap: textures.paperBump,
+    bumpScale: 0.01,
+    roughness: 0.68
+  });
+  const milestoneMat = new THREE.MeshStandardMaterial({
+    color: 0xfde047,
+    roughness: 0.55
+  });
+  const obstacleMat = new THREE.MeshStandardMaterial({
+    color: 0xf87171,
+    roughness: 0.52
+  });
+
+  const tileGeo = new THREE.BoxGeometry(1.76, 0.14, 0.55);
+  const curbGeo = new THREE.BoxGeometry(1.94, 0.11, 0.62);
 
   for (let i = 0; i <= 160; i++) {
     const t = i / 160;
@@ -654,46 +741,71 @@ function buildBoardAndTrack() {
     const tangent = trackCurve.getTangentAt(t);
     const angle = Math.atan2(tangent.x, tangent.z);
 
+    // Unterbau / Bordstein
+    const curb = new THREE.Mesh(curbGeo, roadMat);
+    curb.position.set(pos.x, pos.y + 0.055, pos.z);
+    curb.rotation.y = angle;
+    curb.receiveShadow = true;
+    curb.castShadow = pos.y > 0.08;
+    scene.add(curb);
+
     let mat = normalMat;
     if (OBSTACLES[i]) mat = obstacleMat;
     else if (i % 10 === 0) mat = milestoneMat;
 
     const tile = new THREE.Mesh(tileGeo, mat);
-    tile.position.set(pos.x, pos.y + 0.07, pos.z);
+    tile.position.set(pos.x, pos.y + 0.085, pos.z);
     tile.rotation.y = angle;
     tile.receiveShadow = true;
-    tile.castShadow = pos.y > 0.1;
+    tile.castShadow = pos.y > 0.08;
     scene.add(tile);
 
-    // Brückenpfeiler & Geländer bei der 3500-km-Überführung
-    if (pos.y > 0.25) {
-      const railGeo = new THREE.BoxGeometry(0.08, 0.28, 0.58);
-      const railMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.3 });
+    // Stein- & Stahlgeländer an allen 3 Brücken (inklusive Wasserüberquerungen!)
+    if (pos.y > 0.18) {
+      const isMainBridge = pos.y > 0.7;
+      const railGeo = new THREE.BoxGeometry(0.09, isMainBridge ? 0.34 : 0.24, 0.6);
+      const railMat = new THREE.MeshStandardMaterial({
+        color: isMainBridge ? 0xe2e8f0 : 0xd6d3d1,
+        metalness: isMainBridge ? 0.45 : 0.1,
+        roughness: 0.45
+      });
       const railL = new THREE.Mesh(railGeo, railMat);
-      railL.position.set(pos.x + Math.cos(angle) * 0.84, pos.y + 0.22, pos.z - Math.sin(angle) * 0.84);
+      railL.position.set(pos.x + Math.cos(angle) * 0.9, pos.y + 0.22, pos.z - Math.sin(angle) * 0.9);
       railL.rotation.y = angle;
+      railL.castShadow = true;
       scene.add(railL);
 
       const railR = railL.clone();
-      railR.position.set(pos.x - Math.cos(angle) * 0.84, pos.y + 0.22, pos.z + Math.sin(angle) * 0.84);
+      railR.position.set(pos.x - Math.cos(angle) * 0.9, pos.y + 0.22, pos.z + Math.sin(angle) * 0.9);
       scene.add(railR);
+
+      // Brückenpfeiler bis zum Boden/Wasser
+      if (i % 2 === 0 && pos.y > 0.3) {
+        const pillar = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.11, 0.14, pos.y, 10),
+          new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.8 })
+        );
+        pillar.position.set(pos.x, pos.y / 2, pos.z);
+        scene.add(pillar);
+      }
     }
 
-    // Rote 3D-Markierungs-Pins für die 12 Hindernisse
+    // Glänzende Emaille-3D-Pins für die 12 Stationen
     if (OBSTACLES[i]) {
       const pinGroup = new THREE.Group();
       const post = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.06, 0.06, 0.7, 8),
-        new THREE.MeshStandardMaterial({ color: 0xdc2626 })
+        new THREE.CylinderGeometry(0.05, 0.05, 0.78, 10),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.8, roughness: 0.2 })
       );
-      post.position.y = 0.35;
+      post.position.y = 0.39;
       const head = new THREE.Mesh(
-        new THREE.SphereGeometry(0.24, 14, 14),
-        new THREE.MeshStandardMaterial({ color: 0xb91c1c, emissive: 0x450a0a })
+        new THREE.SphereGeometry(0.25, 18, 18),
+        new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.2, metalness: 0.15 })
       );
-      head.position.y = 0.75;
+      head.position.y = 0.82;
+      head.castShadow = true;
       pinGroup.add(post, head);
-      pinGroup.position.set(pos.x + Math.cos(angle) * 1.15, pos.y, pos.z - Math.sin(angle) * 1.15);
+      pinGroup.position.set(pos.x + Math.cos(angle) * 1.22, pos.y, pos.z - Math.sin(angle) * 1.22);
       scene.add(pinGroup);
     }
   }
@@ -702,28 +814,55 @@ function buildBoardAndTrack() {
 function createPineTree(x, z, scale = 1) {
   const g = new THREE.Group();
   const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.12 * scale, 0.18 * scale, 0.7 * scale, 7),
-    new THREE.MeshStandardMaterial({ color: 0x5c3a21 })
+    new THREE.CylinderGeometry(0.11 * scale, 0.18 * scale, 0.75 * scale, 8),
+    new THREE.MeshStandardMaterial({ color: 0x4a2e1b, roughness: 0.9 })
   );
-  trunk.position.y = 0.35 * scale;
+  trunk.position.y = 0.37 * scale;
+  trunk.castShadow = true;
   g.add(trunk);
 
-  const greens = [0x1e4620, 0x27592a, 0x316b34];
+  const greens = [0x1a3f1d, 0x245227, 0x2f6832];
   for (let i = 0; i < 3; i++) {
     const cone = new THREE.Mesh(
-      new THREE.ConeGeometry((0.75 - i * 0.16) * scale, 1.15 * scale, 8),
-      new THREE.MeshStandardMaterial({ color: greens[i], roughness: 0.85 })
+      new THREE.ConeGeometry((0.76 - i * 0.16) * scale, 1.18 * scale, 10),
+      new THREE.MeshStandardMaterial({ color: greens[i], roughness: 0.82 })
     );
-    cone.position.y = (0.95 + i * 0.62) * scale;
+    cone.position.y = (0.96 + i * 0.62) * scale;
     cone.castShadow = true;
+    cone.receiveShadow = true;
     g.add(cone);
   }
   g.position.set(x, 0, z);
   scene.add(g);
 }
 
-function buildSceneryDiorama() {
-  // 1. Dichter 3D-Tannenwald an allen freien Randbereichen
+function buildSceneryDiorama(textures) {
+  // 1. Echte 3D-Wasserflächen (tief im Flussbett bei y=0.02, unter den Brücken!)
+  const waterMat = new THREE.MeshStandardMaterial({
+    color: 0x1d6fa5,
+    bumpMap: textures.waterBump,
+    bumpScale: 0.035,
+    roughness: 0.12,
+    metalness: 0.25
+  });
+
+  // Flusssee am Chemiewerk (unter der Nordbrücke bei 1550 km)
+  const river1 = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 3.5, 0.04, 28), waterMat);
+  river1.scale.set(1.25, 1, 0.85);
+  river1.position.set(1.4, 0.02, -18.2);
+  river1.receiveShadow = true;
+  scene.add(river1);
+  waterMeshes.push(river1);
+
+  // Gebirgsbach am Zeltplatz (unter der Brücke bei Nr. 10)
+  const river2 = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.04, 2.2), waterMat);
+  river2.rotation.y = -0.55;
+  river2.position.set(-7.6, 0.02, -23.8);
+  river2.receiveShadow = true;
+  scene.add(river2);
+  waterMeshes.push(river2);
+
+  // 2. Dichter 3D-Tannenwald
   const treeSpots = [
     [-12.5, -24], [-12.8, -17], [-12.5, -9], [-12.6, 1], [-12.5, 9], [-12.8, 18], [-12.2, 24],
     [12.8, -24], [12.9, -15], [12.8, -4], [12.9, 6], [12.8, 15], [12.7, 22],
@@ -732,31 +871,30 @@ function buildSceneryDiorama() {
   ];
   treeSpots.forEach(([x, z], idx) => createPineTree(x, z, 0.85 + (idx % 3) * 0.22));
 
-  // 2. Chemiewerk mit rauchenden Schornsteinen (bei Nr. 2 / 1250 km)
+  // 3. Chemiewerk mit rauchenden Schornsteinen (bei Nr. 2 / 1250 km)
   const factory = new THREE.Group();
   const hall = new THREE.Mesh(
-    new THREE.BoxGeometry(2.6, 1.4, 3.6),
-    new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.7 })
+    new THREE.BoxGeometry(2.6, 1.45, 3.6),
+    new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.65 })
   );
-  hall.position.y = 0.7; hall.castShadow = true;
+  hall.position.y = 0.72; hall.castShadow = true; hall.receiveShadow = true;
   factory.add(hall);
 
   for (let i = 0; i < 3; i++) {
     const chimney = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.16, 0.22, 2.7, 10),
-      new THREE.MeshStandardMaterial({ color: 0x7f1d1d })
+      new THREE.CylinderGeometry(0.16, 0.22, 2.75, 12),
+      new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.6 })
     );
-    chimney.position.set(-0.7, 1.35, -1.1 + i * 1.1);
+    chimney.position.set(-0.7, 1.37, -1.1 + i * 1.1);
     chimney.castShadow = true;
     factory.add(chimney);
 
-    // Rauch-Emitter
     for (let s = 0; s < 4; s++) {
       const puff = new THREE.Mesh(
-        new THREE.SphereGeometry(0.22, 8, 8),
-        new THREE.MeshStandardMaterial({ color: 0xf1f5f9, transparent: true, opacity: 0.65 })
+        new THREE.SphereGeometry(0.22, 10, 10),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.65 })
       );
-      puff.userData = { baseX: 2.2 - 0.7, baseY: 2.8, baseZ: -11.5 - 1.1 + i * 1.1, phase: s * 1.5 + i };
+      puff.userData = { baseX: 2.2 - 0.7, baseY: 2.85, baseZ: -11.5 - 1.1 + i * 1.1, phase: s * 1.5 + i };
       scene.add(puff);
       smokeParticles.push(puff);
     }
@@ -764,167 +902,214 @@ function buildSceneryDiorama() {
   factory.position.set(2.2, 0, -11.5);
   scene.add(factory);
 
-  // 3. Kanus auf dem blauen Fluss (bei 1500 km)
+  // 4. Kanus auf dem glänzenden See (bei 1500 km)
   for (let k = 0; k < 3; k++) {
     const canoe = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.14, 0.14, 1.1, 8),
-      new THREE.MeshStandardMaterial({ color: k === 1 ? 0xd97706 : 0x78350f })
+      new THREE.CylinderGeometry(0.14, 0.14, 1.15, 10),
+      new THREE.MeshStandardMaterial({ color: k === 1 ? 0xd97706 : 0x78350f, roughness: 0.45 })
     );
     canoe.rotation.z = Math.PI / 2;
     canoe.rotation.y = 0.4 + k * 0.3;
-    canoe.position.set(0.8 + k * 0.9, 0.08, -17.5 + (k % 2) * 0.7);
+    canoe.position.set(0.6 + k * 0.85, 0.11, -17.6 + (k % 2) * 0.65);
+    canoe.castShadow = true;
     scene.add(canoe);
   }
 
-  // 4. Gelbe Telefonzelle (Nr. 3 / 2150 km)
+  // 5. Gelbe Telefonzelle (Nr. 3 / 2150 km)
   const phoneBooth = new THREE.Mesh(
     new THREE.BoxGeometry(0.75, 1.65, 0.75),
-    new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 })
+    new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3, metalness: 0.2 })
   );
   phoneBooth.position.set(-0.6, 0.82, -6.8);
   phoneBooth.castShadow = true;
   scene.add(phoneBooth);
 
-  // 5. Rennleiter mit schwenkender Zielflagge (Nr. 4 / 2450 km)
+  // 6. Rennleiter mit schwenkender Zielflagge (Nr. 4 / 2450 km)
   const flagPole = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.04, 0.04, 1.5, 6),
-    new THREE.MeshStandardMaterial({ color: 0x334155 })
+    new THREE.CylinderGeometry(0.04, 0.04, 1.55, 8),
+    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.8, roughness: 0.2 })
   );
-  flagPole.position.set(-2.4, 0.75, 0.8);
+  flagPole.position.set(-2.4, 0.77, 0.8);
   scene.add(flagPole);
 
   flagMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.75, 0.48),
+    new THREE.PlaneGeometry(0.78, 0.5),
     new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide })
   );
-  flagMesh.position.set(-2.0, 1.25, 0.8);
+  flagMesh.position.set(-2.0, 1.28, 0.8);
   scene.add(flagMesh);
 
-  // 6. Autowerkstatt in der Schleife (Nr. 5 / 3650 km)
+  // 7. Autowerkstatt in der Schleife (Nr. 5 / 3650 km)
   const garage = new THREE.Mesh(
     new THREE.BoxGeometry(2.4, 1.25, 1.9),
-    new THREE.MeshStandardMaterial({ color: 0xfef3c7 })
+    new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.75 })
   );
   garage.position.set(-4.6, 0.62, 8.8);
   garage.castShadow = true;
   const garageRoof = new THREE.Mesh(
     new THREE.BoxGeometry(2.6, 0.22, 2.1),
-    new THREE.MeshStandardMaterial({ color: 0xb91c1c })
+    new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.6 })
   );
   garageRoof.position.set(-4.6, 1.32, 8.8);
   scene.add(garage, garageRoof);
 
-  // 7. Retro-Tankstelle (Nr. 7 / 4550 km)
+  // 8. Retro-Tankstelle (Nr. 7 / 4550 km)
   const station = new THREE.Mesh(
     new THREE.BoxGeometry(1.8, 1.2, 2.2),
-    new THREE.MeshStandardMaterial({ color: 0xf8fafc })
+    new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 })
   );
   station.position.set(-12.2, 0.6, 12.2);
+  station.castShadow = true;
   const canopy = new THREE.Mesh(
     new THREE.BoxGeometry(2.6, 0.18, 2.6),
-    new THREE.MeshStandardMaterial({ color: 0xdc2626 })
+    new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 })
   );
   canopy.position.set(-11.6, 1.35, 12.2);
+  canopy.castShadow = true;
   scene.add(station, canopy);
 
-  // 8. Gasthaus „Försterei“ (Nr. 8 / 5050 km) & Rehe (Nr. 9)
+  // 9. Gasthaus „Försterei“ mit Biergarten (Nr. 8 / 5050 km)
   const inn = new THREE.Mesh(
     new THREE.BoxGeometry(2.3, 1.5, 2.8),
-    new THREE.MeshStandardMaterial({ color: 0xe7d8c1 })
+    new THREE.MeshStandardMaterial({ color: 0xe7d8c1, roughness: 0.78 })
   );
   inn.position.set(-11.4, 0.75, -3.8);
   inn.castShadow = true;
   const innRoof = new THREE.Mesh(
     new THREE.ConeGeometry(2.1, 1.2, 4),
-    new THREE.MeshStandardMaterial({ color: 0x7c2d12 })
+    new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.7 })
   );
   innRoof.rotation.y = Math.PI / 4;
   innRoof.position.set(-11.4, 2.05, -3.8);
+  innRoof.castShadow = true;
   scene.add(inn, innRoof);
 
-  // 9. Zeltplatz & flackerndes Lagerfeuer (Nr. 10 / 5750 km)
+  // 10. Zeltplatz & flackerndes Lagerfeuer (Nr. 10 / 5750 km)
   for (let z = 0; z < 2; z++) {
     const tent = new THREE.Mesh(
       new THREE.ConeGeometry(0.75, 1.05, 4),
-      new THREE.MeshStandardMaterial({ color: z === 0 ? 0xf59e0b : 0xfef3c7 })
+      new THREE.MeshStandardMaterial({ color: z === 0 ? 0xf59e0b : 0xfef3c7, roughness: 0.8 })
     );
-    tent.position.set(-6.4 + z * 1.4, 0.52, -21.2 - z * 0.8);
+    tent.position.set(-5.8 + z * 1.4, 0.52, -20.8 - z * 0.7);
+    tent.castShadow = true;
     scene.add(tent);
   }
-  fireLight = new THREE.PointLight(0xf97316, 1.8, 6);
-  fireLight.position.set(-5.7, 0.6, -21.6);
+  fireLight = new THREE.PointLight(0xf97316, 2.5, 7);
+  fireLight.position.set(-5.1, 0.6, -21.2);
   scene.add(fireLight);
 
-  // 10. Zwei überdimensionale 3D-Zündkerzen (Nr. 12 / 7350 km)
+  // 11. Zwei polierte 3D-Zündkerzen (Nr. 12 / 7350 km)
   for (let sp = 0; sp < 2; sp++) {
     const plug = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.18, 0.24, 1.4, 10),
-      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.6, roughness: 0.3 })
+      new THREE.CylinderGeometry(0.18, 0.24, 1.4, 12),
+      new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.75, roughness: 0.2 })
     );
     plug.rotation.z = sp === 0 ? 0.45 : -0.45;
     plug.position.set(8.2 + sp * 0.6, 0.7, 10.2);
+    plug.castShadow = true;
     scene.add(plug);
   }
 }
 
-function create3DOldtimer(colorHex) {
+function create3DOldtimer(colorObj) {
   const car = new THREE.Group();
 
-  // Karosserie im 50er-Jahre-Škoda-Stil
-  const bodyMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.28, metalness: 0.25 });
-  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.85, roughness: 0.15 });
-  const tireMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.8 });
+  // Hochglanz-Autolack (Clearcoat-Optik) + Chrom + Weißwandreifen
+  const bodyMat = new THREE.MeshStandardMaterial({
+    color: colorObj.hex,
+    roughness: 0.16,
+    metalness: 0.35
+  });
+  const roofMat = new THREE.MeshStandardMaterial({
+    color: colorObj.roof,
+    roughness: 0.18,
+    metalness: 0.25
+  });
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: 0x0f172a,
+    roughness: 0.08,
+    metalness: 0.85
+  });
+  const chromeMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    metalness: 0.92,
+    roughness: 0.1
+  });
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.85 });
+  const whiteWallMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 });
 
-  const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.34, 1.72), bodyMat);
-  chassis.position.y = 0.28;
-  chassis.castShadow = true;
-  car.add(chassis);
+  // Unterboden & Karosseriekörper
+  const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.26, 1.82), bodyMat);
+  lowerBody.position.y = 0.26;
+  lowerBody.castShadow = true;
+  car.add(lowerBody);
 
-  const cabin = new THREE.Mesh(
-    new THREE.BoxGeometry(0.76, 0.28, 0.86),
-    new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.15, metalness: 0.1 })
-  );
-  cabin.position.set(0, 0.56, -0.08);
-  car.add(cabin);
+  // Kotflügelwölbungen vorn und hinten
+  const fenderF = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.22, 0.56), bodyMat);
+  fenderF.position.set(0, 0.28, 0.58);
+  fenderF.castShadow = true;
+  const fenderR = fenderF.clone();
+  fenderR.position.z = -0.58;
+  car.add(fenderF, fenderR);
 
-  // Chrom-Kühlergrill & Stoßstangen
-  const grille = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.22, 0.08), chromeMat);
-  grille.position.set(0, 0.28, 0.87);
-  car.add(grille);
+  // Fahrgastkabine mit Zweifarben-Dach im 50er-Jahre-Škoda-Stil
+  const glassCabin = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.24, 0.84), glassMat);
+  glassCabin.position.set(0, 0.5, -0.08);
+  const roofCap = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.07, 0.86), roofMat);
+  roofCap.position.set(0, 0.63, -0.08);
+  roofCap.castShadow = true;
+  car.add(glassCabin, roofCap);
 
-  const bumperF = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.08, 0.1), chromeMat);
-  bumperF.position.set(0, 0.18, 0.91);
-  car.add(bumperF);
+  // Chrom-Kühlergrill, Zierleisten & Stoßstangen
+  const grille = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.2, 0.08), chromeMat);
+  grille.position.set(0, 0.28, 0.92);
+  const bumperF = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.07, 0.1), chromeMat);
+  bumperF.position.set(0, 0.17, 0.95);
+  const bumperR = bumperF.clone();
+  bumperR.position.z = -0.95;
+  car.add(grille, bumperF, bumperR);
 
-  // Scheinwerfer
-  const lampGeo = new THREE.SphereGeometry(0.09, 10, 10);
-  const lampMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-  const lampL = new THREE.Mesh(lampGeo, lampMat);
-  lampL.position.set(-0.33, 0.34, 0.86);
-  const lampR = lampL.clone();
-  lampR.position.x = 0.33;
-  car.add(lampL, lampR);
+  // Warme Frontscheinwerfer & rote Rücklichter
+  const lampGeo = new THREE.SphereGeometry(0.09, 12, 12);
+  const headMat = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
+  const tailMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+  [[-0.35, 0.34, 0.91, headMat], [0.35, 0.34, 0.91, headMat],
+   [-0.36, 0.32, -0.91, tailMat], [0.36, 0.32, -0.91, tailMat]].forEach(([lx, ly, lz, m]) => {
+    const l = new THREE.Mesh(lampGeo, m);
+    l.position.set(lx, ly, lz);
+    car.add(l);
+  });
 
-  // 4 Weißwandreifen
-  const wheelGeo = new THREE.CylinderGeometry(0.21, 0.21, 0.14, 14);
+  // 4 Weißwandreifen mit Chrom-Radkappen
+  const wheelGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.14, 16);
   wheelGeo.rotateZ(Math.PI / 2);
-  [[-0.46, 0.52], [0.46, 0.52], [-0.46, -0.52], [0.46, -0.52]].forEach(([wx, wz]) => {
+  const wwGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.15, 16);
+  wwGeo.rotateZ(Math.PI / 2);
+  const hubGeo = new THREE.CylinderGeometry(0.09, 0.09, 0.16, 12);
+  hubGeo.rotateZ(Math.PI / 2);
+
+  [[-0.48, 0.56], [0.48, 0.56], [-0.48, -0.56], [0.48, -0.56]].forEach(([wx, wz]) => {
     const w = new THREE.Mesh(wheelGeo, tireMat);
-    w.position.set(wx, 0.21, wz);
-    car.add(w);
+    const ww = new THREE.Mesh(wwGeo, whiteWallMat);
+    const hub = new THREE.Mesh(hubGeo, chromeMat);
+    w.position.set(wx, 0.22, wz);
+    ww.position.set(wx, 0.22, wz);
+    hub.position.set(wx, 0.22, wz);
+    w.castShadow = true;
+    car.add(w, ww, hub);
   });
 
   return car;
 }
 
-function build3DDice() {
-  const dieGeo = new THREE.BoxGeometry(1.15, 1.15, 1.15);
+function build3DDice(textures) {
+  const dieGeo = new THREE.BoxGeometry(1.18, 1.18, 1.18);
   for (let i = 0; i < 3; i++) {
     const materials = [1, 6, 2, 5, 3, 4].map(val => {
       const c = document.createElement('canvas');
       c.width = 128; c.height = 128;
       const ctx = c.getContext('2d');
-      ctx.fillStyle = '#fbf5e6';
+      ctx.fillStyle = '#fcf6e8';
       ctx.fillRect(0, 0, 128, 128);
       ctx.strokeStyle = '#cbbba4';
       ctx.lineWidth = 8;
@@ -941,10 +1126,14 @@ function build3DDice() {
       pips.forEach(([px, py]) => {
         ctx.beginPath(); ctx.arc(px, py, 13, 0, Math.PI * 2); ctx.fill();
       });
-      return new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(c), roughness: 0.35 });
+      return new THREE.MeshStandardMaterial({
+        map: new THREE.CanvasTexture(c),
+        roughness: 0.22,
+        metalness: 0.08
+      });
     });
     const mesh = new THREE.Mesh(dieGeo, materials);
-    mesh.position.set(-1.6 + i * 1.6, 0.7, 24.5);
+    mesh.position.set(-1.65 + i * 1.65, 0.72, 24.5);
     mesh.castShadow = true;
     scene.add(mesh);
     diceMeshes.push(mesh);
@@ -952,10 +1141,10 @@ function build3DDice() {
 }
 
 function syncCarMeshes() {
-  state.players.forEach((p, idx) => {
+  state.players.forEach(p => {
     if (!carMeshes[p.id]) {
       const col = CAR_COLORS.find(c => c.id === p.color) || CAR_COLORS[0];
-      const mesh = create3DOldtimer(col.hex);
+      const mesh = create3DOldtimer(col);
       scene.add(mesh);
       carMeshes[p.id] = { mesh, visualPos: p.pos };
     }
@@ -966,7 +1155,15 @@ function animate() {
   requestAnimationFrame(animate);
   const time = performance.now() * 0.001;
 
-  // Schornsteinrauch animieren
+  // Wasserwellen sanft schimmern lassen
+  waterMeshes.forEach(w => {
+    if (w.material.bumpMap) {
+      w.material.bumpMap.offset.x = time * 0.03;
+      w.material.bumpMap.offset.y = time * 0.02;
+    }
+  });
+
+  // Schornsteinrauch
   smokeParticles.forEach(p => {
     const cycle = (time * 0.55 + p.userData.phase) % 1;
     p.position.set(
@@ -978,29 +1175,26 @@ function animate() {
     p.material.opacity = (1 - cycle) * 0.55;
   });
 
-  // Zielflagge & Lagerfeuer
   if (flagMesh) flagMesh.rotation.y = Math.sin(time * 5) * 0.45;
-  if (fireLight) fireLight.intensity = 1.6 + Math.sin(time * 14) * 0.4;
+  if (fireLight) fireLight.intensity = 2.2 + Math.sin(time * 14) * 0.5;
 
-  // 3D-Rennwagen sanft über die Strecke bewegen
+  // 3D-Rennwagen über die Strecke bewegen
   state.players.forEach((p, idx) => {
     const entry = carMeshes[p.id];
     if (!entry) return;
-    entry.visualPos += (p.pos - entry.visualPos) * 0.1;
+    entry.visualPos += (p.pos - entry.visualPos) * 0.12;
 
     if (!p.onStartPad && !p.onTrack) {
-      // Wartet noch neben der Box
       entry.mesh.position.set(4.5 + idx * 1.35, 0.02, 26.2);
       entry.mesh.rotation.y = Math.PI;
     } else if (p.onStartPad && !p.onTrack) {
-      // Steht auf dem roten START-Platz
       entry.mesh.position.set(4.8 + (idx % 3) * 1.45, 0.05, 23.6 + Math.floor(idx / 3) * 1.5);
       entry.mesh.rotation.y = Math.PI;
     } else {
       const t = Math.min(1, Math.max(0, entry.visualPos / 160));
       const pt = trackCurve.getPointAt(t);
       const tan = trackCurve.getTangentAt(t);
-      const sideOffset = ((idx % 2 === 0 ? -1 : 1) * 0.28);
+      const sideOffset = ((idx % 2 === 0 ? -1 : 1) * 0.3);
       const angle = Math.atan2(tan.x, tan.z);
       entry.mesh.position.set(
         pt.x + Math.cos(angle) * sideOffset,
@@ -1011,12 +1205,12 @@ function animate() {
     }
   });
 
-  // 3D-Würfel-Animation
+  // 3D-Würfel
   if (diceAnimTime > 0) {
     diceAnimTime -= 0.016;
     diceMeshes.forEach((d, i) => {
       if (!state.kept[i]) {
-        d.position.y = 0.7 + Math.abs(Math.sin(diceAnimTime * 18 + i)) * 2.2;
+        d.position.y = 0.72 + Math.abs(Math.sin(diceAnimTime * 18 + i)) * 2.2;
         d.rotation.x += 0.28;
         d.rotation.y += 0.34;
       }
@@ -1031,7 +1225,7 @@ function animate() {
       4: [Math.PI / 2, 0, 0]
     };
     diceMeshes.forEach((d, i) => {
-      d.position.y += ((state.kept[i] ? 1.15 : 0.7) - d.position.y) * 0.2;
+      d.position.y += ((state.kept[i] ? 1.18 : 0.72) - d.position.y) * 0.2;
       const target = rotMap[state.dice[i]] || [0, 0, 0];
       d.rotation.x += (target[0] - d.rotation.x) * 0.22;
       d.rotation.y += (target[1] - d.rotation.y) * 0.22;
@@ -1062,7 +1256,7 @@ function animate() {
 }
 
 // ============================================================================
-// 3. SPIELLOGIK (EXAKT NACH HUGO GRÄFE ORIGINALREGELN)
+// 3. SPIELLOGIK (MIT LUSTIGER STRAFE AUF FELD 8)
 // ============================================================================
 function renderCarPicker() {
   const box = document.getElementById('car-picker');
@@ -1095,14 +1289,14 @@ function startLocalGame() {
   const players = [{
     id: 'p1', name, color: selectedColor, isAI: false,
     onStartPad: false, onTrack: false, pos: 0, skipTurns: 0,
-    eliminated: false, waitingForPass: false, waitingForAll: false
+    waitingForPass: false, waitingForAll: false
   }];
 
   if (opp === 'ai') {
     players.push({
       id: 'ai1', name: 'Silberpfeil (KI)', color: availColors[0].id, isAI: true,
       onStartPad: false, onTrack: false, pos: 0, skipTurns: 0,
-      eliminated: false, waitingForPass: false, waitingForAll: false
+      waitingForPass: false, waitingForAll: false
     });
   } else {
     const count = opp === '3p' ? 3 : 2;
@@ -1110,7 +1304,7 @@ function startLocalGame() {
       players.push({
         id: 'p' + (i + 1), name: 'Fahrer ' + (i + 1), color: availColors[i - 1].id, isAI: false,
         onStartPad: false, onTrack: false, pos: 0, skipTurns: 0,
-        eliminated: false, waitingForPass: false, waitingForAll: false
+        waitingForPass: false, waitingForAll: false
       });
     }
   }
@@ -1152,12 +1346,10 @@ function executeRoll() {
 
   diceAnimTime = 0.55;
 
-  // Wenn alle 3 Würfel neu geworfen werden müssen (nach Dreierpasch oder Startphase)
   if (!cur.onTrack || state.mustRollAllAfterTriple) {
     state.kept = [false, false, false];
     state.mustRollAllAfterTriple = false;
   } else {
-    // Vorherige 1er und 5er automatisch fixieren, falls nicht manuell gewählt
     for (let i = 0; i < 3; i++) {
       if (state.dice[i] === 1 || state.dice[i] === 5) state.kept[i] = true;
     }
@@ -1205,7 +1397,7 @@ function executeRoll() {
     return;
   }
 
-  // RENNPHASE: Dreierpasch auf einen Wurf prüfen
+  // RENNPHASE: Dreierpasch prüfen
   if (rolledIndices.length === 3 && state.dice[0] === state.dice[1] && state.dice[1] === state.dice[2]) {
     const val = state.dice[0];
     const pts = val === 1 ? 500 : (val === 2 ? 400 : 300);
@@ -1264,14 +1456,13 @@ function executeMoveAndObstacles() {
   state.turnKm = 0;
   state.kept = [false, false, false];
 
-  // Prüfen, ob ein wartender Wagen (Nr. 5 oder Nr. 12) überholt wurde
   state.players.forEach(other => {
-    if (other.id !== cur.id && other.onTrack && !other.eliminated) {
+    if (other.id !== cur.id && other.onTrack) {
       if (other.waitingForPass && oldPos <= other.pos && cur.pos > other.pos) {
         other.waitingForPass = false;
       }
       if (other.waitingForAll) {
-        const allPassed = state.players.every(p => p.id === other.id || p.eliminated || p.pos > other.pos);
+        const allPassed = state.players.every(p => p.id === other.id || p.pos > other.pos);
         if (allPassed) other.waitingForAll = false;
       }
     }
@@ -1279,7 +1470,6 @@ function executeMoveAndObstacles() {
 
   let msg = `🏎️ ${cur.name} fährt auf ${cur.pos * 50} km!`;
 
-  // Siegprüfung (8000 km = Feld 160)
   if (cur.pos >= 160) {
     state.statusMsg = `🏆 ZIEL ERREICHT! ${cur.name} gewinnt das Autorennen wie noch nie` + (state.pot > 0 ? ` und kassiert ${state.pot} Spielmarken!` : '!');
     state.canRoll = false;
@@ -1287,7 +1477,6 @@ function executeMoveAndObstacles() {
     return;
   }
 
-  // Hindernisse 1 bis 12 auswerten
   const obs = OBSTACLES[cur.pos];
   if (obs) {
     msg += ` ⚠️ Punkt ${obs.nr}: ${obs.title} ${obs.desc}`;
@@ -1295,9 +1484,9 @@ function executeMoveAndObstacles() {
       case 1: cur.skipTurns = 1; break;
       case 2: cur.skipTurns = 2; break;
       case 3: state.pot += 5; break;
-      case 4: cur.pos = 60; break; // 3000 km
+      case 4: cur.pos = 60; break;
       case 5: {
-        const isLast = state.players.every(p => p.id === cur.id || p.eliminated || p.pos >= cur.pos);
+        const isLast = state.players.every(p => p.id === cur.id || p.pos >= cur.pos);
         if (isLast) cur.skipTurns = 1;
         else cur.waitingForPass = true;
         break;
@@ -1305,7 +1494,7 @@ function executeMoveAndObstacles() {
       case 6: cur.skipTurns = 1; state.pot += 5; break;
       case 7: {
         const ahead = state.players
-          .filter(p => p.id !== cur.id && p.onTrack && !p.eliminated && p.pos > cur.pos)
+          .filter(p => p.id !== cur.id && p.onTrack && p.pos > cur.pos)
           .sort((a, b) => a.pos - b.pos)[0];
         if (ahead) {
           cur.pos = Math.max(cur.pos, ahead.pos - 1);
@@ -1316,11 +1505,17 @@ function executeMoveAndObstacles() {
         }
         break;
       }
-      case 8: cur.eliminated = true; break;
-      case 9: cur.pos = 101; break; // Zurück auf Punkt 8 (ohne Alkohol-Strafe)
+      case 8:
+        // Lustige Schlemmer-Strafe statt Ausschluss!
+        cur.skipTurns = 2;
+        state.pot += 5;
+        break;
+      case 9:
+        cur.pos = 101;
+        break;
       case 10: {
         const behind = state.players
-          .filter(p => p.id !== cur.id && p.onTrack && !p.eliminated && p.pos < cur.pos)
+          .filter(p => p.id !== cur.id && p.onTrack && p.pos < cur.pos)
           .sort((a, b) => b.pos - a.pos)[0];
         if (behind) cur.pos = Math.max(0, behind.pos - 1);
         else state.pot += 5;
@@ -1328,7 +1523,7 @@ function executeMoveAndObstacles() {
       }
       case 11: cur.skipTurns = 2; break;
       case 12: {
-        const othersBehind = state.players.some(p => p.id !== cur.id && !p.eliminated && p.pos < cur.pos);
+        const othersBehind = state.players.some(p => p.id !== cur.id && p.pos < cur.pos);
         if (othersBehind) cur.waitingForAll = true;
         break;
       }
@@ -1353,13 +1548,12 @@ function advanceTurn() {
   state.kept = [false, false, false];
   state.canRoll = true;
 
-  for (let attempt = 0; attempt < state.players.length * 2; attempt++) {
+  for (let attempt = 0; attempt < state.players.length * 3; attempt++) {
     state.turnIndex = (state.turnIndex + 1) % state.players.length;
     const p = state.players[state.turnIndex];
-    if (p.eliminated) continue;
     if (p.skipTurns > 0) {
       p.skipTurns--;
-      state.statusMsg = `⏸️ ${p.name} muss aussetzen (noch ${p.skipTurns}×).`;
+      state.statusMsg = `🍖 ${p.name} verdaut noch in der Försterei / setzt aus (noch ${p.skipTurns}×).`;
       continue;
     }
     if (p.waitingForPass || p.waitingForAll) {
@@ -1412,7 +1606,7 @@ function createOnlineRoom() {
     state.players = [{
       id: myPeerId, name, color: selectedColor, isAI: false,
       onStartPad: false, onTrack: false, pos: 0, skipTurns: 0,
-      eliminated: false, waitingForPass: false, waitingForAll: false
+      waitingForPass: false, waitingForAll: false
     }];
     document.getElementById('net-status').textContent = `✅ Raum ${roomCode} aktiv! Schicke jetzt den WhatsApp-Link:`;
     renderOnlinePlayers();
@@ -1429,7 +1623,7 @@ function createOnlineRoom() {
         state.players.push({
           id: conn.peer, name: data.name || 'Mitspieler', color: col, isAI: false,
           onStartPad: false, onTrack: false, pos: 0, skipTurns: 0,
-          eliminated: false, waitingForPass: false, waitingForAll: false
+          waitingForPass: false, waitingForAll: false
         });
         renderOnlinePlayers();
         broadcastState();
@@ -1517,8 +1711,7 @@ function shareWhatsApp() {
 
 function copyInviteLink() {
   navigator.clipboard?.writeText(getInviteUrl());
-  alert('Einladungslink kopiert:
-' + getInviteUrl());
+  alert('Einladungslink kopiert:\n' + getInviteUrl());
 }
 
 // ============================================================================
@@ -1530,7 +1723,7 @@ function updateHUD() {
     state.players.map((p, idx) => {
       const c = CAR_COLORS.find(x => x.id === p.color) || CAR_COLORS[0];
       const active = idx === state.turnIndex;
-      const km = p.eliminated ? 'AUS' : (p.onTrack ? `${p.pos * 50} km` : (p.onStartPad ? 'Startplatz' : 'Box'));
+      const km = p.onTrack ? `${p.pos * 50} km` : (p.onStartPad ? 'Startplatz' : 'Box');
       return `<div class="sb-item ${active ? 'active' : ''}">
         <span class="sb-dot" style="background:${c.hex};"></span>
         <span>${p.name}: ${km}</span>
@@ -1569,7 +1762,6 @@ function downloadSelfHtml() {
   a.click();
 }
 
-// Initialisierung & Check auf ?room= Einladungslink
 window.addEventListener('DOMContentLoaded', () => {
   renderCarPicker();
   init3D();
