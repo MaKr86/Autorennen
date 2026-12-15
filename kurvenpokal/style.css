@@ -66,3 +66,26 @@ header{height:52px}
 #stage{letter-spacing:.07em;color:#ffca72}
 #dice{margin-top:12px}
 #detail{overflow-wrap:anywhere}
+html,body{overflow:hidden;width:100%;height:100%;overscroll-behavior:none}
+.shell,.scene,.layout{height:100dvh}
+#board{cursor:grab}
+#board:active{cursor:grabbing}
+#mini{position:absolute;top:76px;left:2.5vw;width:172px;height:90px;padding:6px;border:1px solid #fff4;border-radius:12px;background:#102421cc;cursor:pointer}
+#event{top:29%;font-weight:600}
+#dice{font-size:15px;letter-spacing:.04em;color:#ffdd93;white-space:pre;font-weight:700;float:none;margin:6px 0}
+#players{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#players li{min-width:0}
+#players li span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#players li span:last-child{font-size:12px}
+.panel{max-height:calc(100dvh - 84px)}
+@media(max-width:740px),(max-height:530px){
+#mini{top:60px;width:119px;height:62px;padding:3px}
+.legend{left:auto;top:60px;right:9px;justify-content:flex-end;gap:4px;max-width:52vw}
+.legend button{font-size:13px;margin:0;padding:6px}
+.panel{max-height:44dvh}
+#event{top:24%;font-size:14px;padding:9px}
+}
+@media(orientation:landscape) and (max-height:530px){
+.legend{left:10px;right:auto;top:auto;bottom:7px}
+.panel{max-height:calc(100dvh - 62px);width:280px}
+}

@@ -1,17 +1,17 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kurvenpokal · 3D-Würfelrennen</title>
+<link rel="icon" href="data:,"><title>Kurvenpokal · 3D-Würfelrennen</title>
 <meta name="description" content="Ein 3D-Würfelrennen für eure Familienrunde.">
 <link rel="stylesheet" href="/style.css"></head>
 <body><main class="shell">
 <header><a class="brand" href="/">KURVEN<span>POKAL</span></a><button type="button" class="quiet" id="rules">Spielregeln</button></header>
 <div class="layout"><section class="scene" aria-label="3D-Rennstrecke">
 <canvas id="board" aria-label="Bergstrecke mit 160 Feldern"></canvas><div id="event" hidden></div>
-<div class="legend"><button id="full" class="quiet">Vollbild</button><button class="quiet" type="button" id="view">Draufsicht</button></div>
+<canvas id="mini" width="256" height="128" aria-label="Streckenkarte"></canvas><div class="legend"><button class="quiet" id="center" title="Kamera zurücksetzen">Zentrieren</button><button id="full" class="quiet">Vollbild</button><button class="quiet" type="button" id="view">Draufsicht</button></div>
 </section>
 <aside class="panel">
 <section id="welcome"><small id="inviteLabel">SOLO ODER ONLINE · 2–6 PERSONEN</small><h2 id="welcomeTitle">Grand Prix</h2><p id="welcomeText"></p>
-<form id="entry"><label for="name">Dein Fahrername</label><input id="name" name="name" maxlength="22" required placeholder="z. B. Toni" autocomplete="nickname">
+<form id="entry"><label for="name">Dein Fahrername</label><input id="name" name="name" maxlength="22" required value="Tom" placeholder="Tom" autocomplete="nickname">
 <button class="primary" id="enter">Lobby erstellen</button></form>
 <button class="outline" type="button" id="solo">Solo gegen Computer spielen</button></section>
 <section id="race" hidden><small id="stage">RENNLOBBY</small><h2 id="status"></h2><p id="detail"></p>
@@ -22,7 +22,7 @@
 <ol id="players" aria-label="Fahrer und Positionen"></ol></section>
 <p id="notice" role="status" aria-live="polite"></p></aside></div>
 </main>
-<dialog id="help"><form method="dialog"><button class="quiet close" aria-label="Schließen">×</button></form><h2>So spielt ihr</h2>
+<dialog id="help"><form method="dialog"><button class="quiet close" aria-label="Schließen">×</button></form><h2>So spielt ihr</h2><p>Ziehe auf der Strecke, um die Kamera zu drehen. Mit zwei Fingern oder dem Mausrad zoomst du. Tippe auf die Karte für die Draufsicht. Der goldene Ring markiert das Auto im Fokus.</p>
 <p>Im Solomodus spielst du gegen zwei Computerfahrer. Du kannst direkt starten.</p>
 <p>Eröffne eine Lobby für 2 bis 6 Personen. Sobald alle da sind, startet die Person, die eingeladen hat, das Rennen.</p>
 <p>Der höchste Startwurf mit drei Würfeln beginnt. Bei Gleichstand gibt es ein Stechen. Sammle zwei Sechsen, auch über mehrere Züge. Ab deinem nächsten Zug fährst du.</p>

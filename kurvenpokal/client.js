@@ -19,6 +19,7 @@ if(code){
   get('enter').textContent='Lobby beitreten';
 }
 get('rules').onclick=()=>get('help').showModal();
+get('mini').onclick=()=>get('view').click();
 get('view').onclick=()=>{get('view').textContent=track.toggle()?'3D-Ansicht':'Draufsicht';};
 async function request(path,body){
   const response=await fetch(path,{method:body?'POST':'GET',headers:{
@@ -63,17 +64,7 @@ function render(next){
   const dice=get('dice');
   dice.hidden=!next.last;
   if(changed){
-    dice.replaceChildren(...(next.last?.dice??[]).map(value=>{
-      const el=document.createElement('span');
-      const faces=[value,7-value,...[1,2,3,4,5,6].filter(n=>n!==value&&n!==7-value)];
-      for(const face of faces){
-        const side=document.createElement('b');
-        side.textContent=String.fromCodePoint(0x267f+face);
-        side.setAttribute('aria-hidden','true');
-        el.append(side);
-      }
-      el.setAttribute('aria-label',String(value));return el;
-    }));
+    dice.textContent=next.last?'Wurf   '+next.last.dice.join('   ·   '):'';
     get('players').replaceChildren(...next.players.map(p=>{
       const li=document.createElement('li'),dot=document.createElement('i'),name=document.createElement('span'),position=document.createElement('span');
       li.classList.toggle('active',next.phase==='race'&&next.turn===p.seat);
@@ -82,7 +73,7 @@ function render(next){
       if(next.phase!=='lobby'&&p.paid)position.textContent+=' · −'+p.paid;
       li.append(dot,name,position);return li;
     }));
-    track.update(next.players,move);
+    track.update(next.players,move,next.phase==='finished'?next.players.findIndex(p=>p.rank===1):next.turn);
     const event=get('event');
     event.hidden=!next.last?.message?.includes('Nr.');
     if(!event.hidden){
@@ -93,7 +84,7 @@ function render(next){
   }
 }
 function startSolo(){
-  const name=get('name').value.trim().slice(0,22)||'Du';
+  const name=get('name').value.trim().slice(0,22)||'Tom';
   const players=[
     {name,seat:0,position:0,you:true},
     {name:'Mika',seat:1,position:0,bot:true},
@@ -125,7 +116,11 @@ function soloRoll(){
     }
   },duration+450);
 }
-get('solo').onclick=startSolo;
+function enterScreen(){
+  const root=document.documentElement;
+  if(!document.fullscreenElement&&root.requestFullscreen)root.requestFullscreen().catch(()=>{});
+}
+get('solo').onclick=()=>{enterScreen();startSolo();};
 get('leaveSolo').onclick=()=>{
   clearTimeout(soloTimer);
   solo=false;
@@ -140,6 +135,7 @@ get('leaveSolo').onclick=()=>{
 };
 get('entry').onsubmit=async event=>{
   event.preventDefault();
+  enterScreen();
   if(busy)return;
   busy=true;get('enter').disabled=true;notice('');
   try{
@@ -160,7 +156,11 @@ get('action').onclick=async()=>{
     return;
   }
   busy=true;get('action').disabled=true;notice('');
-  try{render((await request('/api/room/'+code,{action,version:room.version})).room);}
+  try{
+    const next=(await request('/api/room/'+code,{action,version:room.version})).room;
+    render(next);
+    if(next.last&&!reducedMotion.matches)await new Promise(resolve=>setTimeout(resolve,moveDuration(next.last)));
+  }
   catch(e){notice(e.message);}
   finally{busy=false;get('action').disabled=false;}
 };
@@ -181,6 +181,7 @@ async function refresh(){
   }finally{setTimeout(refresh,1000);}
 }
 refresh();
+if(!document.fullscreenEnabled)get('full').hidden=true;
 get('full').onclick=async()=>{
   try{
     if(document.fullscreenElement)await document.exitFullscreen();
