@@ -1,5 +1,5 @@
 import {attachTrack,colors,moveDuration} from './track.js';
-import {rollTurn} from './race.mjs';
+import {beginRace,rollTurn} from './race.mjs';
 const get=id=>document.getElementById(id);
 const codeFromUrl=new URL(location.href).searchParams.get('lobby');
 let code=/^[a-f0-9]{16}$/.test(codeFromUrl??'')?codeFromUrl:null;
@@ -31,7 +31,7 @@ async function request(path,body){
 function render(next){
   if(room&&room.version>next.version)return;
   const changed=room?.version!==next.version;
-  const move=room&&changed&&next.last&&JSON.stringify(room.last)!==JSON.stringify(next.last)?next.last:null;
+  const move=room&&changed?next.last:null;
   room=next;
   get('welcome').hidden=true;get('race').hidden=false;
   const stage={lobby:'RENNLOBBY',race:'RENNEN LÄUFT',finished:'ZIELEINLAUF'}[next.phase];
@@ -45,12 +45,15 @@ function render(next){
     if(host&&next.players.length>=2){action='start';button.textContent='Rennen starten';}
   }else if(next.phase==='race'){
     get('status').textContent=turn.you?'Du bist dran':turn.name+' ist dran';
-    get('detail').textContent=turn.you?'Würfle und zieh weiter.':solo?'Der Computer würfelt gleich.':'Der Spielstand aktualisiert sich automatisch.';
-    if(turn.you){action='roll';button.textContent='Würfeln';}
+    const opening=next.order?.at(-1)?.map(r=>next.players[r.seat].name+' '+r.total).join(' · ');
+    get('detail').textContent=next.last?next.players[next.last.seat].name+' · '+next.last.message:'Startwurf · '+(opening||'Bereit');
+    const hint=turn.sixes<2?'Start · '+turn.sixes+'/2 Sechsen':(next.count||3)+' Würfel · '+(next.pending||0)*50+' m gesammelt';
+    get('stage').textContent=(solo?'SOLO':'ONLINE')+'  /  '+hint;
+    if(turn.you){action='roll';button.textContent=next.pending?'Weiterwürfeln':'Würfeln';}
   }else{
-    const winner=next.players[next.last.seat];
-    get('status').textContent=solo&&winner.you?'Du gewinnst!':winner.name+' gewinnt!';
-    get('detail').textContent='Feld 48 erreicht. Der Kurvenpokal ist vergeben.';
+    const winner=next.players.find(p=>p.rank===1)||next.players[next.last.seat];
+    get('status').textContent=winner.you?'Du gewinnst!':winner.name+' gewinnt!';
+    get('detail').textContent='8.000 m · Kasse '+(next.pot||0)+' Marken';
     if(host){action='again';button.textContent=solo?'Noch einmal spielen':'Neue Runde vorbereiten';}
   }
   button.hidden=!action;button.disabled=busy;
@@ -59,10 +62,6 @@ function render(next){
   if(next.phase!=='lobby')get('share').hidden=true;
   const dice=get('dice');
   dice.hidden=!next.last;
-  if(next.last&&next.phase==='race'){
-    const {seat,from,to,effect,surprise}=next.last;
-    get('detail').textContent+=' '+next.players[seat].name+' fuhr von Feld '+from+' auf Feld '+to+(surprise?'. '+surprise:effect>0?' über eine Abkürzung.':effect<0?' nach einem Schotterfeld.':'.');
-  }
   if(changed){
     dice.replaceChildren(...(next.last?.dice??[]).map(value=>{
       const el=document.createElement('span');
@@ -79,10 +78,18 @@ function render(next){
       const li=document.createElement('li'),dot=document.createElement('i'),name=document.createElement('span'),position=document.createElement('span');
       li.classList.toggle('active',next.phase==='race'&&next.turn===p.seat);
       dot.style.backgroundColor=colors[p.seat];name.textContent=p.name+(p.bot?' (CPU)':p.you&&p.name!=='Du'?' (du)':'');
-      position.textContent=next.phase==='lobby'?(p.seat===0?'Gastgeber':'Bereit'):'Feld '+p.position;
+      position.textContent=next.phase==='lobby'?(p.seat===0?'Gastgeber':'Bereit'):p.rank?'Platz '+p.rank:p.wait?'Wartet':p.skip?p.skip+'× Pause':p.sixes<2?p.sixes+'/2 Sechsen':p.position*50+' m';
+      if(next.phase!=='lobby'&&p.paid)position.textContent+=' · −'+p.paid;
       li.append(dot,name,position);return li;
     }));
     track.update(next.players,move);
+    const event=get('event');
+    event.hidden=!next.last?.message?.includes('Nr.');
+    if(!event.hidden){
+      event.textContent=next.last.message.slice(next.last.message.indexOf('Nr.'));
+      event.getAnimations().forEach(animation=>animation.cancel());
+      event.animate([{opacity:0,transform:'translateY(-16px)'},{opacity:1,transform:'none',offset:.1},{opacity:1,offset:.87},{opacity:0}],{duration:3500,fill:'forwards'});
+    }
   }
 }
 function startSolo(){
@@ -96,8 +103,11 @@ function startSolo(){
   room=null;
   track.reset();
   notice('');
-  render({phase:'race',turn:0,players,last:null,version:0});
-  get('action').focus();
+  const race={players,version:0};
+  beginRace(race);
+  render(race);
+  if(players[race.turn].bot)soloTimer=setTimeout(soloRoll,1300);
+  else get('action').focus();
 }
 function soloRoll(){
   const next=structuredClone(room);
@@ -113,7 +123,7 @@ function soloRoll(){
       get('action').disabled=false;
       if(document.activeElement===document.body)get('action').focus();
     }
-  },duration+350);
+  },duration+450);
 }
 get('solo').onclick=startSolo;
 get('leaveSolo').onclick=()=>{
@@ -123,6 +133,7 @@ get('leaveSolo').onclick=()=>{
   room=null;
   action=null;
   track.reset();
+  get('event').hidden=true;
   get('race').hidden=true;
   get('welcome').hidden=false;
   get('solo').focus();

@@ -6,11 +6,11 @@
 <body><main class="shell">
 <header><a class="brand" href="/">KURVEN<span>POKAL</span></a><button type="button" class="quiet" id="rules">Spielregeln</button></header>
 <div class="layout"><section class="scene" aria-label="3D-Rennstrecke">
-<canvas id="board" aria-label="Bergstrecke mit 48 Feldern"></canvas>
+<canvas id="board" aria-label="Bergstrecke mit 160 Feldern"></canvas><div id="event" hidden></div>
 <div class="legend"><button id="full" class="quiet">Vollbild</button><button class="quiet" type="button" id="view">Draufsicht</button></div>
 </section>
 <aside class="panel">
-<section id="welcome"><small id="inviteLabel">SOLO ODER ONLINE · 2–6 PERSONEN</small><h2 id="welcomeTitle">Startaufstellung</h2><p id="welcomeText"></p>
+<section id="welcome"><small id="inviteLabel">SOLO ODER ONLINE · 2–6 PERSONEN</small><h2 id="welcomeTitle">Grand Prix</h2><p id="welcomeText"></p>
 <form id="entry"><label for="name">Dein Fahrername</label><input id="name" name="name" maxlength="22" required placeholder="z. B. Toni" autocomplete="nickname">
 <button class="primary" id="enter">Lobby erstellen</button></form>
 <button class="outline" type="button" id="solo">Solo gegen Computer spielen</button></section>
@@ -25,7 +25,10 @@
 <dialog id="help"><form method="dialog"><button class="quiet close" aria-label="Schließen">×</button></form><h2>So spielt ihr</h2>
 <p>Im Solomodus spielst du gegen zwei Computerfahrer. Du kannst direkt starten.</p>
 <p>Eröffne eine Lobby für 2 bis 6 Personen. Sobald alle da sind, startet die Person, die eingeladen hat, das Rennen.</p>
-<p>Ihr würfelt reihum mit zwei Würfeln. Die Augenzahlen ergeben eure Zugweite. Bei einem Pasch kommen zwei Felder dazu.</p>
-<p>Landest du auf einem grünen Feld, nimmst du eine Abkürzung. Auf einem orangefarbenen Schotterfeld rutschst du zurück. Auf dem lila Feld 8 wartet eine Überraschung. Du rückst zwei Felder vor, eins zurück oder bleibst stehen. Pro Wurf zählt höchstens ein Sonderfeld.</p>
-<p>Wer zuerst Feld 48 erreicht oder darüber hinaus würfelt, gewinnt.</p></dialog>
+<p>Der höchste Startwurf mit drei Würfeln beginnt. Bei Gleichstand gibt es ein Stechen. Sammle zwei Sechsen, auch über mehrere Züge. Ab deinem nächsten Zug fährst du.</p>
+<p>Eine 1 bringt 100 m, eine 5 bringt 50 m. Lege Treffer beiseite und würfle mit dem Rest weiter. Sind alle verbraucht, nimm wieder drei. Erst ein Wurf ohne Punkte bewegt das Auto. Ein Feld entspricht 50 m.</p>
+<p>Drei gleiche in einem Wurf bringen bei Einsen 500 m, bei Fünfen 400 m, sonst 300 m. Danach geht es mit allen drei Würfeln weiter.</p>
+<p>Die roten Nummern gelten beim Landen. 1 · Eine Pause. 2 · Zwei Pausen. 3 · Fünf Marken zahlen. 4 · Vor bis 3.000 m. 5 · Bis zum Einholen warten, als Letzter einmal pausieren. 6 · Eine Pause und fünf Marken zahlen.</p>
+<p>7 · Zum nächsten Wagen vor oder als Spitzenreiter erneut würfeln. 8 · Tierische Überraschung. 9 · Zurück zu Nr. 8. 10 · Zum nächsten Wagen zurück oder fünf Marken zahlen. 11 · Zwei Pausen. 12 · Auf alle warten und zuletzt ins Ziel fahren.</p>
+<p>Nach 160 Feldern endet die Strecke. Die Platzierung zählt beim Überqueren der Ziellinie. Alle fahren zu Ende.</p></dialog>
 <script src="/three.min.js"></script><script type="module" src="/client.js"></script></body></html>

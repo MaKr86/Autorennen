@@ -2,7 +2,7 @@
 
 Eigenständiges 3D-Würfelrennen für 2–6 Personen. Eine Person erstellt eine Lobby und teilt den Einladungslink. Der Link öffnet die Startseite mit der ausgewählten Lobby. Nach einem Neuladen erkennt der Browser den eigenen Sitz wieder.
 
-Auf der Startseite beginnt **Solo gegen Computer spielen** sofort eine Partie gegen zwei Computerfahrer. Der Spielstand dieser Partie bleibt im offenen Tab. Solo und Online nutzen dieselben Würfel- und Streckenregeln. Feld 8 löst in beiden Modi eine zufällige Überraschung aus.
+Auf der Startseite beginnt **Solo gegen Computer spielen** sofort eine Partie gegen zwei Computerfahrer. Der Spielstand dieser Partie bleibt im offenen Tab. Solo und Online nutzen dieselben Würfel- und Streckenregeln. Ereignis Nr. 8 bei 5.050 m löst in beiden Modi eine zufällige Überraschung aus.
 
 ## Lokal starten
 

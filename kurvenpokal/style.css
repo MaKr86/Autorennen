@@ -62,3 +62,7 @@ header{height:52px}
 .dice b:nth-child(5){transform:rotateX(90deg) translateZ(var(--half))}
 .dice b:nth-child(6){transform:rotateX(-90deg) translateZ(var(--half))}
 @media(max-width:740px),(max-height:530px){.dice span{--half:17px}}
+#event{position:absolute;top:15%;left:5%;width:min(380px,85vw);background:#fff0c9;color:#241e19;padding:15px 20px;box-shadow:0 12px 30px #0005;border-left:7px solid #ca4129;font-weight:800;pointer-events:none}
+#stage{letter-spacing:.07em;color:#ffca72}
+#dice{margin-top:12px}
+#detail{overflow-wrap:anywhere}

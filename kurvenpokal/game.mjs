@@ -1,4 +1,4 @@
-import {randomIndex, rollTurn} from './race.mjs';
+import {beginRace, rollTurn} from './race.mjs';
 const colors = ['#fa674e','#57d8bd','#ffca62','#729bff','#e498ef','#edf2e8'];
 const result = (data,status=200) => Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 const error = (message,status=400) => result({error:message},status);
@@ -51,7 +51,7 @@ export async function api(request, store) {
       if (body.version!==row.version) return error('Der Spielstand hat sich geändert.',409);
       if (body.action==='start' && seat===0 && room.phase==='lobby' && room.players.length>=2) {
         room.phase='race';
-        room.turn=randomIndex(room.players.length);
+        beginRace(room);
       } else if (body.action==='again' && seat===0 && room.phase==='finished') {
         room.phase='lobby';
         room.turn=0;
@@ -59,6 +59,12 @@ export async function api(request, store) {
         room.last=null;
         room.players.forEach(p=>{p.position=0;});
       } else if (body.action==='roll' && room.phase==='race' && room.turn===seat) {
+        if(!room.order){
+          const old=room.players.map(p=>p.position);
+          beginRace(room);
+          room.turn=seat;
+          room.players.forEach((p,i)=>{p.position=Math.round(old[i]*160/48);p.sixes=2;});
+        }
         rollTurn(room);
       } else return error('Diese Aktion ist gerade nicht möglich.',409);
     }

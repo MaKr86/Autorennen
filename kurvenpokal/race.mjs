@@ -1,29 +1,123 @@
-export const specials = {6:-2,11:3,16:-3,22:4,28:-2,34:3,39:-3,43:2};
-export const surpriseField = 8;
-const surprises = [
-  {effect:2,message:'Ein Murmeltier winkt dich durch. Zwei Felder vor!'},
-  {effect:-1,message:'Eine Ziege klaut deine Startnummer. Ein Feld zurück!'},
-  {effect:0,message:'Die Kuhherde macht ein Gruppenfoto mit dir. Du bleibst auf Feld 8.'}
+export const finish=160;
+export const markers=[0,5,24,45,51,67,79,89,101,108,114,127,148];
+const surprises=[
+  [2,'Ein Murmeltier winkt dich durch. Zwei Felder vor!'],
+  [-1,'Eine Ziege klaut deine Startnummer. Ein Feld zurück!'],
+  [0,'Gruppenfoto mit der Kuhherde! Du bleibst stehen.']
 ];
-export const randomIndex = size => {
+function die(){
   let n;
-  do n = crypto.getRandomValues(new Uint8Array(1))[0]; while (n >= 256 - 256 % size);
-  return n % size;
-};
-const die = () => randomIndex(6) + 1;
-
-export function rollTurn(room) {
-  const seat = room.turn;
-  const dice=[die(),die()];
-  const from=room.players[seat].position;
-  const steps=dice[0]===dice[1] ? dice[0]+dice[1]+2 : dice[0]+dice[1];
-  const landed=Math.min(48,from+steps);
-  const surprise=landed===surpriseField ? surprises[randomIndex(surprises.length)] : null;
-  const effect=surprise?.effect??specials[landed]??0;
-  const to=Math.min(48,landed+effect);
-  room.players[seat].position=to;
-  room.last={seat,dice,from,landed,to,effect};
-  if(surprise)room.last.surprise=surprise.message;
-  if (to===48) room.phase='finished';
-  else room.turn=(seat+1)%room.players.length;
+  do n=crypto.getRandomValues(new Uint8Array(1))[0]; while(n>=252);
+  return n%6+1;
+}
+export function beginRace(room,random=die){
+  room.phase='race';
+  room.last=null;
+  room.pot=0;
+  room.pending=0;
+  room.count=3;
+  room.order=[];
+  for(const p of room.players)Object.assign(p,{position:0,sixes:0,skip:0,wait:null,paid:0,rank:0,mustFinishLast:false});
+  let seats=room.players.map((_,i)=>i);
+  while(seats.length>1){
+    const scores=seats.map(()=>random()+random()+random());
+    room.order.push(seats.map((seat,i)=>({seat,total:scores[i]})));
+    seats=seats.filter((_,i)=>scores[i]===Math.max(...scores));
+  }
+  room.turn=seats[0];
+}
+function release(room){
+  for(const p of room.players){
+    const others=room.players.filter(q=>q!==p);
+    if(p.wait==='garage'&&!others.some(q=>q.position<p.position))p.wait=null;
+    if(p.wait==='last'&&others.every(q=>q.position>=markers[12]))p.wait=null;
+  }
+}
+function nextTurn(room,log){
+  for(;;){
+    room.turn=(room.turn+1)%room.players.length;
+    const p=room.players[room.turn];
+    if(p.rank||p.wait)continue;
+    if(!p.skip)return;
+    p.skip--;
+    log.push(p.name+' setzt aus.');
+  }
+}
+function land(room,p,log,random){
+  const n=markers.indexOf(p.position);
+  const others=room.players.filter(q=>q!==p);
+  const behind=others.filter(q=>q.position<p.position);
+  const ahead=others.filter(q=>q.position>p.position&&!q.rank);
+  const pay=()=>{p.paid+=5;room.pot+=5;log.push('5 Marken in die Kasse.');};
+  if(n>0)log.push('Nr. '+n+' ·');
+  switch(n){
+    case 1:p.skip=1;log.push('Reifenpanne! Einmal aussetzen.');break;
+    case 2:case 11:p.skip=2;log.push('Halteverbot! Zweimal aussetzen.');break;
+    case 3:log.push('Vergaserschaden.');pay();break;
+    case 4:p.position=60;log.push('Spurtprämie! Vor auf 3.000 m.');break;
+    case 5:
+      if(behind.length){p.wait='garage';log.push('Werkstatt bis zum nächsten Überholmanöver.');}
+      else{p.skip=1;log.push('Werkstatt! Einmal aussetzen.');}
+      break;
+    case 6:p.skip=1;log.push('Verfahren! Einmal aussetzen.');pay();break;
+    case 7:
+      if(!ahead.length){log.push('Vollgetankt! Extrazug.');return true;}
+      p.position=Math.min(...ahead.map(q=>q.position));log.push('Zum nächsten Auto aufgeschlossen.');break;
+    case 8:{
+      const [step,message]=surprises[(random()-1)%3];
+      p.position+=step;log.push(message);break;
+    }
+    case 9:p.position=markers[8];log.push('Wildwechsel! Zurück zu Nr. 8.');break;
+    case 10:
+      if(behind.length){p.position=Math.max(...behind.map(q=>q.position));log.push('Zurück zum nächsten Auto.');}
+      else pay();
+      break;
+    case 12:p.wait='last';p.mustFinishLast=true;log.push('Kerzenschaden! Auf alle warten und zuletzt ins Ziel.');break;
+  }
+  return false;
+}
+export function rollTurn(room,random=die){
+  const seat=room.turn,p=room.players[seat];
+  const dice=Array.from({length:room.count},()=>random());
+  const from=p.position,log=[];
+  let landed=from,again=false;
+  if(p.sixes<2){
+    p.sixes=Math.min(2,p.sixes+dice.filter(n=>n===6).length);
+    log.push(['Noch keine Sechs.','Erste Sechs · Auto bereit.','Zweite Sechs · Start frei ab dem nächsten Zug!'][p.sixes]);
+  }else{
+    const triple=dice.length===3&&dice.every(n=>n===dice[0]);
+    const hits=dice.filter(n=>n===1||n===5);
+    const points=triple?({1:10,5:8}[dice[0]]??6):hits.reduce((sum,n)=>sum+(n===1?2:1),0);
+    room.pending+=points;
+    if(points){
+      again=true;
+      room.count=triple?3:dice.length-hits.length||3;
+      log.push((triple?'Drilling! ':'')+'+'+points*50+' m · gesammelt '+room.pending*50+' m.');
+    }else{
+      room.count=3;
+      landed=Math.min(finish,from+room.pending);
+      room.pending=0;
+      const others=room.players.filter(q=>q!==p);
+      if(landed===finish&&p.mustFinishLast&&others.some(q=>!q.rank&&!q.mustFinishLast)){
+        landed=159;log.push('Vor dem Ziel auf die anderen warten.');
+      }
+      p.position=landed;
+      if(landed===finish){
+        p.rank=1+others.filter(q=>q.rank).length;
+        log.push('Ziel! Platz '+p.rank+'.');
+        if(others.every(q=>q.rank))room.phase='finished';
+      }else if(landed!==from){
+        log.push((landed-from)*50+' m gefahren.');
+        again=land(room,p,log,random);
+      }else log.push('Keine Strecke erzielt.');
+      for(const q of others)if(q.wait==='garage'&&from<q.position&&p.position>=q.position)q.wait=null;
+      release(room);
+      if(room.players.every(q=>q.rank||q.wait)){
+        for(const q of room.players)if(q.wait==='garage'){q.wait=null;q.skip=1;}
+        if(room.players.every(q=>q.rank||q.wait))for(const q of room.players)q.wait=null;
+      }
+    }
+  }
+  if(!again&&room.phase==='race')nextTurn(room,log);
+  room.last={seat,dice,from,landed,to:p.position,effect:p.position-landed,message:log.join(' ')};
 }
