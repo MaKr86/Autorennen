@@ -1,0 +1,9 @@
+# Kurvenpokal
+
+Eigenständiges 3D-Würfelrennen für 2–6 Personen. Eine Person erstellt eine Lobby und teilt den Einladungslink. Der Link öffnet die Startseite mit der ausgewählten Lobby. Nach einem Neuladen erkennt der Browser den eigenen Sitz wieder.
+
+## Lokal starten
+
+Node.js 24 oder neuer. Im Projektordner `node server.mjs` starten und `http://localhost:3000` öffnen. Die Lobby-Daten liegen in einer lokalen SQLite-Datei. Der gleiche Browser teilt seine Sitzung zwischen Tabs. Zum Testen eines zweiten Sitzes eignet sich ein anderes Browserprofil.
+
+`node build.mjs` erzeugt den Cloudflare Worker. Die DB-Bindung heißt `DB`. Die Tabelle wird über `drizzle/0001_rooms.sql` eingerichtet.
