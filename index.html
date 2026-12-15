@@ -1,0 +1,1586 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Autorennen wie noch nie – 3D Brettspiel (Hugo Gräfe Verlag)</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Caveat+Brush&family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f6efe2;
+    --ink: #1c1917;
+    --red: #b91c1c;
+    --gold: #d97706;
+    --forest: #1e3a2f;
+    --glass: rgba(246, 239, 226, 0.92);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: #d8cfc0; font-family: 'Plus Jakarta Sans', sans-serif; color: var(--ink);
+  }
+  #canvas-container {
+    position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1;
+  }
+  /* Aquarell-Vignette */
+  .watercolor-vignette {
+    position: fixed; inset: 0; pointer-events: none; z-index: 2;
+    box-shadow: inset 0 0 90px rgba(45, 35, 25, 0.28);
+  }
+
+  /* Titel- & Lobby-Overlay im Retro-Aquarell-Schachtelstil */
+  #lobby-screen {
+    position: fixed; inset: 0; z-index: 20;
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px;
+    background: radial-gradient(circle at 50% 35%, rgba(246, 239, 226, 0.88), rgba(215, 203, 184, 0.96));
+    backdrop-filter: blur(6px);
+    overflow-y: auto;
+  }
+  .box-cover-card {
+    width: 100%; max-width: 520px;
+    background: linear-gradient(165deg, #fbf7ef 0%, #efe5d3 100%);
+    border: 3px solid #292524;
+    border-radius: 18px;
+    box-shadow: 0 22px 55px rgba(28, 25, 23, 0.35), inset 0 0 0 4px #d6c7b2;
+    padding: 20px;
+    position: relative;
+    max-height: 94vh;
+    overflow-y: auto;
+  }
+  .cover-banner {
+    position: relative;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 2px solid #44403c;
+    background: linear-gradient(180deg, #b8cde0 0%, #dfe7ec 52%, #9aa39c 53%, #6e7570 100%);
+    padding: 12px 14px 10px;
+    margin-bottom: 14px;
+    box-shadow: inset 0 0 24px rgba(0,0,0,0.12);
+  }
+  .publisher-badge {
+    display: inline-block;
+    font-size: 10px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase;
+    background: #1c1917; color: #f6efe2; padding: 3px 8px; border-radius: 4px;
+  }
+  .brush-title {
+    font-family: 'Caveat Brush', cursive;
+    font-size: clamp(34px, 7vw, 48px);
+    line-height: 0.95;
+    color: #141210;
+    margin: 6px 0 4px;
+    text-shadow: 2px 2px 0 rgba(255,255,255,0.65);
+    transform: rotate(-1.5deg);
+  }
+  .cover-illustration {
+    width: 100%; height: 112px; display: block; margin-top: 2px;
+  }
+
+  .tabs {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    background: #e2d6c3; padding: 4px; border-radius: 10px; margin-bottom: 12px;
+    border: 1px solid #c2b29b;
+  }
+  .tab-btn {
+    border: none; background: transparent; padding: 9px 10px; border-radius: 8px;
+    font-weight: 700; font-size: 13px; color: #57534e; cursor: pointer; transition: 0.2s;
+  }
+  .tab-btn.active {
+    background: #1c1917; color: #fbf7ef; box-shadow: 0 3px 8px rgba(0,0,0,0.2);
+  }
+
+  .field-group { margin-bottom: 11px; }
+  .field-label {
+    display: block; font-size: 11px; font-weight: 800; text-transform: uppercase;
+    letter-spacing: 0.06em; color: #57534e; margin-bottom: 5px;
+  }
+  input[type="text"], select {
+    width: 100%; padding: 10px 12px; border-radius: 9px;
+    border: 2px solid #bca990; background: #fffdf9;
+    font-family: inherit; font-size: 14px; font-weight: 600; color: #1c1917;
+  }
+  .car-picker {
+    display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px;
+  }
+  .car-chip {
+    border: 2px solid #bca990; border-radius: 10px; padding: 7px 4px;
+    background: #fffdf9; cursor: pointer; text-align: center; transition: 0.15s;
+  }
+  .car-chip.selected {
+    border-color: #b91c1c; background: #fef2f2; transform: translateY(-2px);
+    box-shadow: 0 4px 10px rgba(185, 28, 28, 0.22);
+  }
+  .car-dot {
+    width: 22px; height: 22px; border-radius: 50%; margin: 0 auto 3px;
+    border: 2px solid rgba(0,0,0,0.25);
+  }
+  .car-chip span { font-size: 10px; font-weight: 700; display: block; }
+
+  .btn-primary {
+    width: 100%; padding: 13px 16px; border: none; border-radius: 11px;
+    background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%);
+    color: #fff; font-weight: 800; font-size: 15px; letter-spacing: 0.02em;
+    cursor: pointer; box-shadow: 0 6px 16px rgba(153, 27, 27, 0.35);
+    transition: transform 0.12s;
+  }
+  .btn-primary:active { transform: scale(0.98); }
+  .btn-secondary {
+    width: 100%; padding: 10px 14px; border: 2px solid #292524; border-radius: 10px;
+    background: #f6efe2; color: #1c1917; font-weight: 700; font-size: 13px;
+    cursor: pointer; margin-top: 8px;
+  }
+  .btn-whatsapp {
+    width: 100%; padding: 11px 14px; border: none; border-radius: 10px;
+    background: #16a34a; color: #fff; font-weight: 800; font-size: 13px;
+    cursor: pointer; margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+
+  .player-list-box {
+    background: rgba(255,255,255,0.65); border: 1px solid #cbbba4;
+    border-radius: 10px; padding: 8px 10px; margin: 8px 0; font-size: 13px;
+  }
+  .player-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 4px 0; border-bottom: 1px dashed #d6c7b2;
+  }
+  .player-row:last-child { border-bottom: none; }
+
+  /* In-Game HUD */
+  #hud {
+    position: fixed; inset: 0; pointer-events: none; z-index: 10;
+    display: none; flex-direction: column; justify-content: space-between;
+    padding: env(safe-area-inset-top, 10px) 10px env(safe-area-inset-bottom, 12px);
+  }
+  .hud-top {
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+    pointer-events: auto;
+  }
+  .scoreboard {
+    background: var(--glass); border: 2px solid #292524; border-radius: 12px;
+    padding: 7px 10px; backdrop-filter: blur(8px);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.18);
+    max-width: 66%;
+  }
+  .sb-item {
+    display: flex; align-items: center; gap: 6px; font-size: 12px; padding: 2px 0;
+  }
+  .sb-item.active { font-weight: 800; color: #b91c1c; }
+  .sb-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; border: 1px solid #0004; }
+
+  .hud-actions-top {
+    display: flex; flex-direction: column; gap: 5px; align-items: flex-end;
+  }
+  .mini-btn {
+    background: var(--glass); border: 2px solid #292524; border-radius: 9px;
+    padding: 6px 10px; font-size: 11px; font-weight: 800; color: #1c1917;
+    cursor: pointer; backdrop-filter: blur(6px);
+  }
+
+  .hud-bottom {
+    pointer-events: auto;
+    max-width: 540px; width: 100%; margin: 0 auto;
+    background: var(--glass); border: 2px solid #292524; border-radius: 16px;
+    padding: 11px 13px; backdrop-filter: blur(10px);
+    box-shadow: 0 10px 28px rgba(0,0,0,0.25);
+  }
+  .status-banner {
+    font-size: 13px; font-weight: 700; margin-bottom: 8px; line-height: 1.35;
+    color: #1c1917;
+  }
+  .dice-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .dice-slots {
+    display: flex; gap: 8px;
+  }
+  .die-ui {
+    width: 48px; height: 48px; border-radius: 10px;
+    background: #fffdf7; border: 2px solid #292524;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; font-weight: 900; cursor: pointer; position: relative;
+    box-shadow: 0 3px 0 #292524; transition: 0.15s;
+  }
+  .die-ui.kept {
+    background: #fef3c7; border-color: #d97706; transform: translateY(-4px);
+    box-shadow: 0 6px 0 #b45309;
+  }
+  .die-ui.scoring::after {
+    content: '✓'; position: absolute; top: -6px; right: -6px;
+    background: #16a34a; color: #fff; font-size: 10px; width: 16px; height: 16px;
+    border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  }
+  .turn-controls {
+    display: flex; gap: 6px; flex: 1; justify-content: flex-end;
+  }
+  .roll-btn {
+    padding: 12px 14px; border: none; border-radius: 11px;
+    background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%);
+    color: #fff; font-weight: 800; font-size: 13px; cursor: pointer;
+    box-shadow: 0 4px 12px rgba(153, 27, 27, 0.35);
+  }
+  .roll-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .bank-btn {
+    padding: 12px 12px; border: 2px solid #15803d; border-radius: 11px;
+    background: #16a34a; color: #fff; font-weight: 800; font-size: 13px; cursor: pointer;
+  }
+  .bank-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* Regel-Modal */
+  #rules-modal {
+    position: fixed; inset: 0; z-index: 40; background: rgba(20, 18, 16, 0.72);
+    display: none; align-items: center; justify-content: center; padding: 16px;
+  }
+  .rules-card {
+    background: #fbf7ef; border: 3px solid #292524; border-radius: 16px;
+    max-width: 520px; width: 100%; max-height: 85vh; overflow-y: auto; padding: 18px;
+  }
+  .rules-card h2 { font-family: 'Playfair Display', serif; margin-top: 0; }
+  .rules-card li { margin-bottom: 6px; font-size: 13px; line-height: 1.4; }
+</style>
+</head>
+<body>
+
+<div id="canvas-container"></div>
+<div class="watercolor-vignette"></div>
+
+<!-- START- & MULTIPLAYER-LOBBY -->
+<div id="lobby-screen">
+  <div class="box-cover-card">
+    <div class="cover-banner">
+      <span class="publisher-badge">Hugo Gräfe Verlag · Original 3D Edition</span>
+      <div class="brush-title">Autorennen wie noch nie</div>
+      <!-- Aquarell-Vektor-Illustration des roten Škoda Octavia YG 52-54 -->
+      <svg class="cover-illustration" viewBox="0 0 460 115" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="carBody" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#ef4444"/>
+            <stop offset="55%" stop-color="#b91c1c"/>
+            <stop offset="100%" stop-color="#7f1d1d"/>
+          </linearGradient>
+          <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ffffff"/>
+            <stop offset="50%" stop-color="#cbd5e1"/>
+            <stop offset="100%" stop-color="#64748b"/>
+          </linearGradient>
+        </defs>
+        <!-- Staubwolke / Aquarell-Spritzer -->
+        <ellipse cx="140" cy="96" rx="125" ry="13" fill="rgba(120,113,108,0.35)"/>
+        <ellipse cx="320" cy="94" rx="95" ry="10" fill="rgba(87,83,78,0.28)"/>
+        <!-- Verfolger-Wagen im Hintergrund -->
+        <g transform="translate(42, 48) scale(0.55)">
+          <rect x="0" y="18" width="90" height="26" rx="10" fill="#475569"/>
+          <path d="M16 18 L28 4 L64 4 L76 18 Z" fill="#94a3b8"/>
+          <circle cx="20" cy="44" r="10" fill="#1c1917"/>
+          <circle cx="70" cy="44" r="10" fill="#1c1917"/>
+        </g>
+        <!-- Roter Škoda Octavia im Vordergrund -->
+        <g transform="translate(135, 14)">
+          <!-- Reifen -->
+          <ellipse cx="45" cy="76" rx="22" ry="16" fill="#1c1917"/>
+          <ellipse cx="45" cy="76" rx="11" ry="8" fill="#e2e8f0"/>
+          <ellipse cx="195" cy="68" rx="18" ry="14" fill="#1c1917"/>
+          <!-- Karosserie -->
+          <path d="M22 52 Q28 24 85 22 L155 20 Q205 22 222 46 L226 68 Q140 78 22 72 Z" fill="url(#carBody)" stroke="#450a0a" stroke-width="2"/>
+          <!-- Kabine & Windschutzscheibe -->
+          <path d="M78 23 L102 5 L164 6 L186 24 Z" fill="#e0f2fe" stroke="#334155" stroke-width="2"/>
+          <line x1="132" y1="6" x2="128" y2="23" stroke="#334155" stroke-width="2.5"/>
+          <!-- Fahrer -->
+          <circle cx="114" cy="16" r="5" fill="#fed7aa"/>
+          <!-- Chrom-Kühlergrill -->
+          <rect x="44" y="42" width="52" height="20" rx="8" fill="url(#chrome)" stroke="#334155" stroke-width="1.5"/>
+          <g stroke="#334155" stroke-width="1.3">
+            <line x1="52" y1="44" x2="52" y2="60"/><line x1="58" y1="44" x2="58" y2="60"/>
+            <line x1="64" y1="44" x2="64" y2="60"/><line x1="70" y1="44" x2="70" y2="60"/>
+            <line x1="76" y1="44" x2="76" y2="60"/><line x1="82" y1="44" x2="82" y2="60"/>
+            <line x1="88" y1="44" x2="88" y2="60"/>
+          </g>
+          <!-- Runde Scheinwerfer -->
+          <circle cx="32" cy="48" r="9" fill="#fef9c3" stroke="#475569" stroke-width="2"/>
+          <circle cx="108" cy="46" r="10" fill="#fef9c3" stroke="#475569" stroke-width="2"/>
+          <!-- Chrom-Stoßstange & Kennzeichen YG 52-54 -->
+          <path d="M18 65 Q70 72 126 65" fill="none" stroke="url(#chrome)" stroke-width="5" stroke-linecap="round"/>
+          <rect x="52" y="64" width="42" height="10" rx="2" fill="#f8fafc" stroke="#1e293b" stroke-width="1"/>
+          <text x="73" y="71.5" font-size="6.5" font-weight="800" text-anchor="middle" fill="#0f172a">YG 52-54</text>
+        </g>
+      </svg>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" id="tab-local" onclick="switchMode('local')">🎮 Lokal / Gegen KI</button>
+      <button class="tab-btn" id="tab-online" onclick="switchMode('online')">🌍 Online (WhatsApp-Link)</button>
+    </div>
+
+    <div class="field-group">
+      <label class="field-label">Dein Fahrername</label>
+      <input type="text" id="player-name" value="Fahrer 1" maxlength="16" />
+    </div>
+
+    <div class="field-group">
+      <label class="field-label">Wähle deinen Oldtimer-Rennwagen</label>
+      <div class="car-picker" id="car-picker"></div>
+    </div>
+
+    <!-- LOKAL / KI PANEL -->
+    <div id="panel-local">
+      <div class="field-group">
+        <label class="field-label">Mitspieler</label>
+        <select id="local-opponents">
+          <option value="ai">1 Fahrer + Computer-KI (Silberpfeil)</option>
+          <option value="2p">2 Spieler am selben Handy (Pass & Play)</option>
+          <option value="3p">3 Spieler am selben Handy</option>
+        </select>
+      </div>
+      <button class="btn-primary" onclick="startLocalGame()">🏁 3D-Rennen starten</button>
+    </div>
+
+    <!-- ONLINE PEERJS PANEL -->
+    <div id="panel-online" style="display:none;">
+      <div id="online-setup">
+        <button class="btn-primary" onclick="createOnlineRoom()">🔗 Online-Raum erstellen & Link teilen</button>
+        <div style="margin-top:10px; display:flex; gap:6px;">
+          <input type="text" id="join-code-input" placeholder="Raum-Code eingeben (z. B. A7K9)" style="text-transform:uppercase;" />
+          <button class="btn-secondary" style="margin-top:0; width:auto; white-space:nowrap;" onclick="joinOnlineRoom()">Beitreten</button>
+        </div>
+      </div>
+
+      <div id="online-lobby-active" style="display:none;">
+        <div style="font-size:12px; font-weight:700; color:#15803d;" id="net-status">Verbinde Raum...</div>
+        <div class="player-list-box" id="online-players-list"></div>
+        <button class="btn-whatsapp" onclick="shareWhatsApp()">📲 Einladungslink per WhatsApp schicken</button>
+        <button class="btn-secondary" onclick="copyInviteLink()">📋 Link in Zwischenablage kopieren</button>
+        <button class="btn-primary" id="btn-host-start" style="margin-top:8px; display:none;" onclick="hostStartOnlineGame()">🏁 Rennen für alle starten</button>
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px;">
+      <button class="btn-secondary" style="margin-top:0;" onclick="toggleRules(true)">📜 Spielregeln</button>
+      <button class="btn-secondary" style="margin-top:0;" onclick="downloadSelfHtml()">📦 index.html speichern</button>
+    </div>
+  </div>
+</div>
+
+<!-- IN-GAME HUD -->
+<div id="hud">
+  <div class="hud-top">
+    <div class="scoreboard" id="scoreboard"></div>
+    <div class="hud-actions-top">
+      <button class="mini-btn" onclick="cycleCamera()">🎥 Kamera: <span id="cam-label">Verfolger</span></button>
+      <button class="mini-btn" onclick="toggleRules(true)">📜 Regeln</button>
+      <button class="mini-btn" onclick="location.reload()">🏠 Menü</button>
+    </div>
+  </div>
+
+  <div class="hud-bottom">
+    <div class="status-banner" id="status-text">Bereit zum Start!</div>
+    <div class="dice-bar">
+      <div class="dice-slots">
+        <div class="die-ui" id="die-0" onclick="toggleKeepDie(0)">-</div>
+        <div class="die-ui" id="die-1" onclick="toggleKeepDie(1)">-</div>
+        <div class="die-ui" id="die-2" onclick="toggleKeepDie(2)">-</div>
+      </div>
+      <div class="turn-controls">
+        <button class="roll-btn" id="btn-roll" onclick="onRollClick()">🎲 Würfeln</button>
+        <button class="bank-btn" id="btn-bank" onclick="onBankClick()" disabled>🏁 Fahren</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- REGELWERK MODAL -->
+<div id="rules-modal" onclick="if(event.target===this) toggleRules(false)">
+  <div class="rules-card">
+    <h2>📜 Originalregeln – Autorennen wie noch nie</h2>
+    <ul>
+      <li><strong>Start:</strong> Es wird immer mit 3 Würfeln gespielt. Man benötigt <strong>2 Sechsen</strong>: Mit der ersten 6 stellt man seinen Wagen auf den Startplatz, mit der zweiten 6 rückt man an die Startlinie vor.</li>
+      <li><strong>Zählweise im Rennen:</strong> Nur <strong>Einsen (= 100 km)</strong> und <strong>Fünfen (= 50 km)</strong> zählen! Man legt gewürfelte 1er und 5er beiseite und darf mit den restlichen Würfeln weiterwürfeln, solange mindestens eine 1 oder 5 fällt. Wirft man keine 1 oder 5, verfällt der Wurf (oder man fährt vorher mit „Fahren“).</li>
+      <li><strong>Dreier-Pasch (auf einen Wurf):</strong> Drei 1er = <strong>500 km</strong>, drei 2er = <strong>400 km</strong>, drei 3er/4er/5er/6er = <strong>300 km</strong> – danach darf man alle 3 Würfel erneut aufnehmen!</li>
+      <li><strong>Die 12 Hindernisse auf der Strecke:</strong>
+        <br>1 (250 km): Reifenpanne – 1× aussetzen.
+        <br>2 (1250 km): Parkverbot am Chemiewerk – 2× aussetzen.
+        <br>3 (2150 km): Vergaserschaden – 5 Spielmarken in die Kasse.
+        <br>4 (2450 km): Spurtprämie – Vorrücken bis <strong>3000 km</strong>!
+        <br>5 (3650 km): Werkstatt-Panne – Warten, bis der nächste Wagen überholt (der Letzte setzt nur 1× aus).
+        <br>6 (3850 km): Weg fragen beim Förster – 1× aussetzen & 5 Marken zahlen.
+        <br>7 (4550 km): Frisch getankt – Vorrücken bis vor den nächsten Wagen (oder nochmal würfeln).
+        <br>8 (5050 km): Raststätte „Försterei“ (Alkohol) – Führerscheinentzug, scheidet aus!
+        <br>9 (5350 km): Wildwechsel (Reh) – Zurück auf Punkt 8 (ohne Alkohol-Strafe).
+        <br>10 (5750 km): Halteverbot auf der Brücke – Zurück hinter den nächsten Wagen (oder 5 Marken).
+        <br>11 (6300 km): Halteverbot – 2× aussetzen.
+        <br>12 (7350 km): Kerzenschaden – Warten, bis alle anderen Wagen überholt haben.
+      </li>
+    </ul>
+    <button class="btn-primary" onclick="toggleRules(false)">Verstanden & Weiter</button>
+  </div>
+</div>
+
+<script>
+// ============================================================================
+// 1. KONSTANTEN & STRECKENGEOMETRIE (160 Felder = 0 bis 8000 km)
+// ============================================================================
+const CAR_COLORS = [
+  { id: 'red',    name: 'Rot',     hex: '#dc2626', accent: '#fca5a5' },
+  { id: 'blue',   name: 'Blau',    hex: '#2563eb', accent: '#93c5fd' },
+  { id: 'mint',   name: 'Mint',    hex: '#10b981', accent: '#a7f3d0' },
+  { id: 'yellow', name: 'Gelb',    hex: '#eab308', accent: '#fef08a' },
+  { id: 'black',  name: 'Schwarz', hex: '#1e293b', accent: '#94a3b8' },
+  { id: 'white',  name: 'Weiß',    hex: '#f8fafc', accent: '#cbd5e1' }
+];
+
+// Kontrollpunkte der kurvigen Rennstrecke auf dem Brett (X: -14..14, Z: -28..28)
+const TRACK_CONTROL_POINTS = [
+  [ 5.2,  21.5], // 0 km START
+  [ 5.2,  14.0], // 250 km (Nr. 1 Reifenpanne)
+  [ 5.2,   5.0], // 500 km
+  [ 5.6,  -5.0], // 1000 km
+  [ 6.0, -14.5], // 1250 km (Nr. 2 Chemiewerk)
+  [ 3.8, -21.5], // 1500 km Flussbogen
+  [-1.2, -20.5], // 1800 km Steinbrücke
+  [-3.8, -14.0], // 2000 km
+  [-2.6,  -6.5], // 2150 km (Nr. 3 Telefonzelle)
+  [-0.5,   1.0], // 2450 km (Nr. 4 Rennleiter)
+  [ 1.2,   9.5], // 2750 km
+  [ 0.5,  17.5], // 3000 km (Spurtprämie Ziel)
+  [-4.2,  21.0], // 3250 km
+  [-6.8,  16.5], // 3400 km Auffahrt Brücke
+  [-4.2,  13.2], // 3500 km Überführungsbrücke (erhöht!)
+  [-1.5,  16.2], // 3650 km (Nr. 5 Werkstatt)
+  [-4.8,  23.8], // 3850 km (Nr. 6 Förster)
+  [-9.8,  21.5], // 4000 km Südkurve
+  [-10.2, 13.0], // 4500 km (Nr. 7 Tankstelle)
+  [-8.6,   4.0], // 4800 km
+  [-8.2,  -4.5], // 5000 km (Nr. 8 Försterei)
+  [-9.5, -13.0], // 5350 km (Nr. 9 Wildwechsel)
+  [-10.4,-20.5], // 5500 km
+  [-7.5, -25.2], // 5750 km (Nr. 10 Brücke & Zeltplatz)
+  [-1.5, -25.6], // 6000 km Nordkurve
+  [ 5.8, -24.8], // 6300 km (Nr. 11 Halteverbot)
+  [ 10.2,-21.0], // 6500 km Ostkurve
+  [ 10.6,-10.0], // 6800 km
+  [ 10.6,  0.0], // 7000 km
+  [ 10.6, 10.0], // 7350 km (Nr. 12 Kerzenschaden)
+  [ 10.6, 18.5], // 7700 km
+  [ 10.6, 23.8]  // 8000 km ZIEL
+];
+
+const OBSTACLES = {
+  5:   { nr: 1, title: 'Reifenpanne!', desc: 'Radwechsel erforderlich – 1× aussetzen.' },
+  25:  { nr: 2, title: 'Parkverbot am Chemiewerk!', desc: 'Besichtigung dauert – 2× aussetzen.' },
+  43:  { nr: 3, title: 'Vergaserschaden!', desc: 'Hilfsdienst telefonisch rufen – 5 Spielmarken in die Kasse.' },
+  49:  { nr: 4, title: 'Spurtprämie gewonnen!', desc: 'Das Schiedsgericht entscheidet: Vorrücken bis 3000 km!' },
+  73:  { nr: 5, title: 'Werkstatt-Panne!', desc: 'Warten, bis der nächste Wagen überholt (Letzter setzt nur 1× aus).' },
+  77:  { nr: 6, title: 'Nach dem Weg fragen!', desc: 'Trinkgeld an den Förster: 1× aussetzen & 5 Spielmarken zahlen.' },
+  91:  { nr: 7, title: 'Frisch getankt!', desc: 'Vorrücken bis vor den nächsten Wagen (oder nochmal würfeln).' },
+  101: { nr: 8, title: 'Raststätte „Försterei“!', desc: 'Dem Alkohol nicht widerstanden – Führerscheinentzug (scheidet aus)!' },
+  107: { nr: 9, title: 'Wildwechsel!', desc: 'Reh angefahren – abliefern in der „Försterei“ (zurück auf Punkt 8).' },
+  115: { nr: 10, title: 'Halteverbot auf der Brücke!', desc: 'Zurück hinter den nächsten Wagen (oder 5 Spielmarken).' },
+  126: { nr: 11, title: 'Halteverbot übersehen!', desc: 'Zweimal aussetzen.' },
+  147: { nr: 12, title: 'Kerzenschaden kurz vor dem Ziel!', desc: 'Warten, bis alle anderen Wagen überholt haben.' }
+};
+
+let selectedColor = 'red';
+let gameMode = 'local';
+let peer = null;
+let connections = [];
+let hostConn = null;
+let isHost = true;
+let roomCode = '';
+let myPeerId = '';
+
+let state = {
+  started: false,
+  pot: 0,
+  turnIndex: 0,
+  dice: [1, 1, 1],
+  kept: [false, false, false],
+  turnKm: 0,
+  canRoll: true,
+  mustRollAllAfterTriple: false,
+  statusMsg: 'Willkommen beim Autorennen wie noch nie!',
+  players: []
+};
+
+// ============================================================================
+// 2. THREE.JS 3D-WELT (AQUARELL-DIORAMA + ALLE 12 STATIONEN)
+// ============================================================================
+let scene, camera, renderer, trackCurve;
+let carMeshes = {};
+let diceMeshes = [];
+let smokeParticles = [];
+let flagMesh = null;
+let fireLight = null;
+let cameraMode = 0; // 0 = Verfolger, 1 = Übersicht, 2 = Helikopter
+let diceAnimTime = 0;
+
+function init3D() {
+  const container = document.getElementById('canvas-container');
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xd9e2e8);
+  scene.fog = new THREE.FogExp2(0xd9e2e8, 0.0115);
+
+  camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 220);
+  camera.position.set(0, 34, 34);
+  camera.lookAt(0, 0, 2);
+
+  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
+  container.appendChild(renderer.domElement);
+
+  // Warmes Nachmittags-Aquarelllicht
+  const hemiLight = new THREE.HemisphereLight(0xfffbeb, 0x3f4e3c, 0.85);
+  scene.add(hemiLight);
+
+  const dirLight = new THREE.DirectionalLight(0xfff3d6, 1.15);
+  dirLight.position.set(24, 42, 22);
+  dirLight.castShadow = true;
+  dirLight.shadow.mapSize.width = 2048;
+  dirLight.shadow.mapSize.height = 2048;
+  dirLight.shadow.camera.near = 5;
+  dirLight.shadow.camera.far = 110;
+  const d = 32;
+  dirLight.shadow.camera.left = -d;
+  dirLight.shadow.camera.right = d;
+  dirLight.shadow.camera.top = d;
+  dirLight.shadow.camera.bottom = -d;
+  scene.add(dirLight);
+
+  buildBoardAndTrack();
+  buildSceneryDiorama();
+  build3DDice();
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  animate();
+}
+
+function getTrackHeightAtT(t) {
+  // Überführungsbrücke bei ca. 3500 km (t ~ 0.4375)
+  const bridgeCenter = 70 / 160;
+  const dist = Math.abs(t - bridgeCenter);
+  if (dist < 0.055) {
+    return Math.cos((dist / 0.055) * (Math.PI / 2)) * 1.65;
+  }
+  return 0;
+}
+
+function buildBoardAndTrack() {
+  // Holzrahmen & Aquarell-Spielfeldplatte
+  const tableGeo = new THREE.BoxGeometry(31, 1.2, 57);
+  const tableMat = new THREE.MeshStandardMaterial({ color: 0x4a3525, roughness: 0.7 });
+  const table = new THREE.Mesh(tableGeo, tableMat);
+  table.position.y = -0.75;
+  table.receiveShadow = true;
+  scene.add(table);
+
+  // Aquarell-Wiesen- & Waldgrundtextur per Canvas
+  const bgCanvas = document.createElement('canvas');
+  bgCanvas.width = 1024; bgCanvas.height = 2048;
+  const ctx = bgCanvas.getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, 1024, 2048);
+  grad.addColorStop(0, '#2a3c2e');
+  grad.addColorStop(0.5, '#1f2e24');
+  grad.addColorStop(1, '#263829');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 1024, 2048);
+
+  // Feine Aquarell-Pinselstruktur
+  for (let i = 0; i < 420; i++) {
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(74, 107, 78, 0.14)' : 'rgba(20, 30, 22, 0.16)';
+    ctx.beginPath();
+    ctx.arc(Math.random() * 1024, Math.random() * 2048, 25 + Math.random() * 65, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Flussläufe auf die Grundplatte malen
+  ctx.strokeStyle = '#4a8db7';
+  ctx.lineWidth = 78;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(460, 360);
+  ctx.bezierCurveTo(620, 420, 680, 520, 520, 600);
+  ctx.stroke();
+
+  ctx.lineWidth = 54;
+  ctx.beginPath();
+  ctx.moveTo(60, 120);
+  ctx.bezierCurveTo(220, 240, 650, 190, 960, 310);
+  ctx.stroke();
+
+  // START / ZIEL-Feld unten rechts
+  ctx.fillStyle = '#f3ead8';
+  ctx.fillRect(580, 1810, 360, 185);
+  ctx.strokeStyle = '#b91c1c';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(580, 1810, 360, 185);
+  ctx.fillStyle = '#b91c1c';
+  ctx.font = 'bold 28px sans-serif';
+  ctx.fillText('START', 645, 1845);
+  ctx.fillText('ZIEL', 835, 1845);
+
+  const boardTex = new THREE.CanvasTexture(bgCanvas);
+  const boardGeo = new THREE.BoxGeometry(29, 0.3, 55);
+  const boardMat = new THREE.MeshStandardMaterial({ map: boardTex, roughness: 0.85 });
+  const board = new THREE.Mesh(boardGeo, boardMat);
+  board.position.y = -0.15;
+  board.receiveShadow = true;
+  scene.add(board);
+
+  // Spline-Kurve für alle 160 Felder
+  const vecPoints = TRACK_CONTROL_POINTS.map((p, idx) => {
+    const t = idx / (TRACK_CONTROL_POINTS.length - 1);
+    return new THREE.Vector3(p[0], getTrackHeightAtT(t), p[1]);
+  });
+  trackCurve = new THREE.CatmullRomCurve3(vecPoints, false, 'catmullrom', 0.35);
+
+  // 160 einzelne Streckenfelder erzeugen
+  const tileGeo = new THREE.BoxGeometry(1.72, 0.14, 0.56);
+  const normalMat = new THREE.MeshStandardMaterial({ color: 0xf4ebd9, roughness: 0.75 });
+  const milestoneMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.65 });
+  const obstacleMat = new THREE.MeshStandardMaterial({ color: 0xfca5a5, roughness: 0.6 });
+
+  for (let i = 0; i <= 160; i++) {
+    const t = i / 160;
+    const pos = trackCurve.getPointAt(t);
+    const tangent = trackCurve.getTangentAt(t);
+    const angle = Math.atan2(tangent.x, tangent.z);
+
+    let mat = normalMat;
+    if (OBSTACLES[i]) mat = obstacleMat;
+    else if (i % 10 === 0) mat = milestoneMat;
+
+    const tile = new THREE.Mesh(tileGeo, mat);
+    tile.position.set(pos.x, pos.y + 0.07, pos.z);
+    tile.rotation.y = angle;
+    tile.receiveShadow = true;
+    tile.castShadow = pos.y > 0.1;
+    scene.add(tile);
+
+    // Brückenpfeiler & Geländer bei der 3500-km-Überführung
+    if (pos.y > 0.25) {
+      const railGeo = new THREE.BoxGeometry(0.08, 0.28, 0.58);
+      const railMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.3 });
+      const railL = new THREE.Mesh(railGeo, railMat);
+      railL.position.set(pos.x + Math.cos(angle) * 0.84, pos.y + 0.22, pos.z - Math.sin(angle) * 0.84);
+      railL.rotation.y = angle;
+      scene.add(railL);
+
+      const railR = railL.clone();
+      railR.position.set(pos.x - Math.cos(angle) * 0.84, pos.y + 0.22, pos.z + Math.sin(angle) * 0.84);
+      scene.add(railR);
+    }
+
+    // Rote 3D-Markierungs-Pins für die 12 Hindernisse
+    if (OBSTACLES[i]) {
+      const pinGroup = new THREE.Group();
+      const post = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.06, 0.7, 8),
+        new THREE.MeshStandardMaterial({ color: 0xdc2626 })
+      );
+      post.position.y = 0.35;
+      const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.24, 14, 14),
+        new THREE.MeshStandardMaterial({ color: 0xb91c1c, emissive: 0x450a0a })
+      );
+      head.position.y = 0.75;
+      pinGroup.add(post, head);
+      pinGroup.position.set(pos.x + Math.cos(angle) * 1.15, pos.y, pos.z - Math.sin(angle) * 1.15);
+      scene.add(pinGroup);
+    }
+  }
+}
+
+function createPineTree(x, z, scale = 1) {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.12 * scale, 0.18 * scale, 0.7 * scale, 7),
+    new THREE.MeshStandardMaterial({ color: 0x5c3a21 })
+  );
+  trunk.position.y = 0.35 * scale;
+  g.add(trunk);
+
+  const greens = [0x1e4620, 0x27592a, 0x316b34];
+  for (let i = 0; i < 3; i++) {
+    const cone = new THREE.Mesh(
+      new THREE.ConeGeometry((0.75 - i * 0.16) * scale, 1.15 * scale, 8),
+      new THREE.MeshStandardMaterial({ color: greens[i], roughness: 0.85 })
+    );
+    cone.position.y = (0.95 + i * 0.62) * scale;
+    cone.castShadow = true;
+    g.add(cone);
+  }
+  g.position.set(x, 0, z);
+  scene.add(g);
+}
+
+function buildSceneryDiorama() {
+  // 1. Dichter 3D-Tannenwald an allen freien Randbereichen
+  const treeSpots = [
+    [-12.5, -24], [-12.8, -17], [-12.5, -9], [-12.6, 1], [-12.5, 9], [-12.8, 18], [-12.2, 24],
+    [12.8, -24], [12.9, -15], [12.8, -4], [12.9, 6], [12.8, 15], [12.7, 22],
+    [8.0, -4], [8.2, 4], [8.1, 13], [2.8, 19], [-6.5, 25.5], [1.5, -26.2],
+    [-6.2, -16.5], [-6.0, -9.5], [-11.5, -11.5], [-11.8, -6.5]
+  ];
+  treeSpots.forEach(([x, z], idx) => createPineTree(x, z, 0.85 + (idx % 3) * 0.22));
+
+  // 2. Chemiewerk mit rauchenden Schornsteinen (bei Nr. 2 / 1250 km)
+  const factory = new THREE.Group();
+  const hall = new THREE.Mesh(
+    new THREE.BoxGeometry(2.6, 1.4, 3.6),
+    new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.7 })
+  );
+  hall.position.y = 0.7; hall.castShadow = true;
+  factory.add(hall);
+
+  for (let i = 0; i < 3; i++) {
+    const chimney = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.16, 0.22, 2.7, 10),
+      new THREE.MeshStandardMaterial({ color: 0x7f1d1d })
+    );
+    chimney.position.set(-0.7, 1.35, -1.1 + i * 1.1);
+    chimney.castShadow = true;
+    factory.add(chimney);
+
+    // Rauch-Emitter
+    for (let s = 0; s < 4; s++) {
+      const puff = new THREE.Mesh(
+        new THREE.SphereGeometry(0.22, 8, 8),
+        new THREE.MeshStandardMaterial({ color: 0xf1f5f9, transparent: true, opacity: 0.65 })
+      );
+      puff.userData = { baseX: 2.2 - 0.7, baseY: 2.8, baseZ: -11.5 - 1.1 + i * 1.1, phase: s * 1.5 + i };
+      scene.add(puff);
+      smokeParticles.push(puff);
+    }
+  }
+  factory.position.set(2.2, 0, -11.5);
+  scene.add(factory);
+
+  // 3. Kanus auf dem blauen Fluss (bei 1500 km)
+  for (let k = 0; k < 3; k++) {
+    const canoe = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.14, 0.14, 1.1, 8),
+      new THREE.MeshStandardMaterial({ color: k === 1 ? 0xd97706 : 0x78350f })
+    );
+    canoe.rotation.z = Math.PI / 2;
+    canoe.rotation.y = 0.4 + k * 0.3;
+    canoe.position.set(0.8 + k * 0.9, 0.08, -17.5 + (k % 2) * 0.7);
+    scene.add(canoe);
+  }
+
+  // 4. Gelbe Telefonzelle (Nr. 3 / 2150 km)
+  const phoneBooth = new THREE.Mesh(
+    new THREE.BoxGeometry(0.75, 1.65, 0.75),
+    new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 })
+  );
+  phoneBooth.position.set(-0.6, 0.82, -6.8);
+  phoneBooth.castShadow = true;
+  scene.add(phoneBooth);
+
+  // 5. Rennleiter mit schwenkender Zielflagge (Nr. 4 / 2450 km)
+  const flagPole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.04, 0.04, 1.5, 6),
+    new THREE.MeshStandardMaterial({ color: 0x334155 })
+  );
+  flagPole.position.set(-2.4, 0.75, 0.8);
+  scene.add(flagPole);
+
+  flagMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.75, 0.48),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide })
+  );
+  flagMesh.position.set(-2.0, 1.25, 0.8);
+  scene.add(flagMesh);
+
+  // 6. Autowerkstatt in der Schleife (Nr. 5 / 3650 km)
+  const garage = new THREE.Mesh(
+    new THREE.BoxGeometry(2.4, 1.25, 1.9),
+    new THREE.MeshStandardMaterial({ color: 0xfef3c7 })
+  );
+  garage.position.set(-4.6, 0.62, 8.8);
+  garage.castShadow = true;
+  const garageRoof = new THREE.Mesh(
+    new THREE.BoxGeometry(2.6, 0.22, 2.1),
+    new THREE.MeshStandardMaterial({ color: 0xb91c1c })
+  );
+  garageRoof.position.set(-4.6, 1.32, 8.8);
+  scene.add(garage, garageRoof);
+
+  // 7. Retro-Tankstelle (Nr. 7 / 4550 km)
+  const station = new THREE.Mesh(
+    new THREE.BoxGeometry(1.8, 1.2, 2.2),
+    new THREE.MeshStandardMaterial({ color: 0xf8fafc })
+  );
+  station.position.set(-12.2, 0.6, 12.2);
+  const canopy = new THREE.Mesh(
+    new THREE.BoxGeometry(2.6, 0.18, 2.6),
+    new THREE.MeshStandardMaterial({ color: 0xdc2626 })
+  );
+  canopy.position.set(-11.6, 1.35, 12.2);
+  scene.add(station, canopy);
+
+  // 8. Gasthaus „Försterei“ (Nr. 8 / 5050 km) & Rehe (Nr. 9)
+  const inn = new THREE.Mesh(
+    new THREE.BoxGeometry(2.3, 1.5, 2.8),
+    new THREE.MeshStandardMaterial({ color: 0xe7d8c1 })
+  );
+  inn.position.set(-11.4, 0.75, -3.8);
+  inn.castShadow = true;
+  const innRoof = new THREE.Mesh(
+    new THREE.ConeGeometry(2.1, 1.2, 4),
+    new THREE.MeshStandardMaterial({ color: 0x7c2d12 })
+  );
+  innRoof.rotation.y = Math.PI / 4;
+  innRoof.position.set(-11.4, 2.05, -3.8);
+  scene.add(inn, innRoof);
+
+  // 9. Zeltplatz & flackerndes Lagerfeuer (Nr. 10 / 5750 km)
+  for (let z = 0; z < 2; z++) {
+    const tent = new THREE.Mesh(
+      new THREE.ConeGeometry(0.75, 1.05, 4),
+      new THREE.MeshStandardMaterial({ color: z === 0 ? 0xf59e0b : 0xfef3c7 })
+    );
+    tent.position.set(-6.4 + z * 1.4, 0.52, -21.2 - z * 0.8);
+    scene.add(tent);
+  }
+  fireLight = new THREE.PointLight(0xf97316, 1.8, 6);
+  fireLight.position.set(-5.7, 0.6, -21.6);
+  scene.add(fireLight);
+
+  // 10. Zwei überdimensionale 3D-Zündkerzen (Nr. 12 / 7350 km)
+  for (let sp = 0; sp < 2; sp++) {
+    const plug = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18, 0.24, 1.4, 10),
+      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.6, roughness: 0.3 })
+    );
+    plug.rotation.z = sp === 0 ? 0.45 : -0.45;
+    plug.position.set(8.2 + sp * 0.6, 0.7, 10.2);
+    scene.add(plug);
+  }
+}
+
+function create3DOldtimer(colorHex) {
+  const car = new THREE.Group();
+
+  // Karosserie im 50er-Jahre-Škoda-Stil
+  const bodyMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.28, metalness: 0.25 });
+  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.85, roughness: 0.15 });
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.8 });
+
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.34, 1.72), bodyMat);
+  chassis.position.y = 0.28;
+  chassis.castShadow = true;
+  car.add(chassis);
+
+  const cabin = new THREE.Mesh(
+    new THREE.BoxGeometry(0.76, 0.28, 0.86),
+    new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.15, metalness: 0.1 })
+  );
+  cabin.position.set(0, 0.56, -0.08);
+  car.add(cabin);
+
+  // Chrom-Kühlergrill & Stoßstangen
+  const grille = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.22, 0.08), chromeMat);
+  grille.position.set(0, 0.28, 0.87);
+  car.add(grille);
+
+  const bumperF = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.08, 0.1), chromeMat);
+  bumperF.position.set(0, 0.18, 0.91);
+  car.add(bumperF);
+
+  // Scheinwerfer
+  const lampGeo = new THREE.SphereGeometry(0.09, 10, 10);
+  const lampMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+  const lampL = new THREE.Mesh(lampGeo, lampMat);
+  lampL.position.set(-0.33, 0.34, 0.86);
+  const lampR = lampL.clone();
+  lampR.position.x = 0.33;
+  car.add(lampL, lampR);
+
+  // 4 Weißwandreifen
+  const wheelGeo = new THREE.CylinderGeometry(0.21, 0.21, 0.14, 14);
+  wheelGeo.rotateZ(Math.PI / 2);
+  [[-0.46, 0.52], [0.46, 0.52], [-0.46, -0.52], [0.46, -0.52]].forEach(([wx, wz]) => {
+    const w = new THREE.Mesh(wheelGeo, tireMat);
+    w.position.set(wx, 0.21, wz);
+    car.add(w);
+  });
+
+  return car;
+}
+
+function build3DDice() {
+  const dieGeo = new THREE.BoxGeometry(1.15, 1.15, 1.15);
+  for (let i = 0; i < 3; i++) {
+    const materials = [1, 6, 2, 5, 3, 4].map(val => {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#fbf5e6';
+      ctx.fillRect(0, 0, 128, 128);
+      ctx.strokeStyle = '#cbbba4';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(4, 4, 120, 120);
+      ctx.fillStyle = val === 1 || val === 5 ? '#b91c1c' : '#1c1917';
+      const pips = {
+        1: [[64, 64]],
+        2: [[36, 36], [92, 92]],
+        3: [[34, 34], [64, 64], [94, 94]],
+        4: [[36, 36], [92, 36], [36, 92], [92, 92]],
+        5: [[36, 36], [92, 36], [64, 64], [36, 92], [92, 92]],
+        6: [[36, 32], [92, 32], [36, 64], [92, 64], [36, 96], [92, 96]]
+      }[val];
+      pips.forEach(([px, py]) => {
+        ctx.beginPath(); ctx.arc(px, py, 13, 0, Math.PI * 2); ctx.fill();
+      });
+      return new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(c), roughness: 0.35 });
+    });
+    const mesh = new THREE.Mesh(dieGeo, materials);
+    mesh.position.set(-1.6 + i * 1.6, 0.7, 24.5);
+    mesh.castShadow = true;
+    scene.add(mesh);
+    diceMeshes.push(mesh);
+  }
+}
+
+function syncCarMeshes() {
+  state.players.forEach((p, idx) => {
+    if (!carMeshes[p.id]) {
+      const col = CAR_COLORS.find(c => c.id === p.color) || CAR_COLORS[0];
+      const mesh = create3DOldtimer(col.hex);
+      scene.add(mesh);
+      carMeshes[p.id] = { mesh, visualPos: p.pos };
+    }
+  });
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const time = performance.now() * 0.001;
+
+  // Schornsteinrauch animieren
+  smokeParticles.forEach(p => {
+    const cycle = (time * 0.55 + p.userData.phase) % 1;
+    p.position.set(
+      p.userData.baseX + Math.sin(time + p.userData.phase) * 0.25,
+      p.userData.baseY + cycle * 2.4,
+      p.userData.baseZ + cycle * 0.6
+    );
+    p.scale.setScalar(0.6 + cycle * 1.4);
+    p.material.opacity = (1 - cycle) * 0.55;
+  });
+
+  // Zielflagge & Lagerfeuer
+  if (flagMesh) flagMesh.rotation.y = Math.sin(time * 5) * 0.45;
+  if (fireLight) fireLight.intensity = 1.6 + Math.sin(time * 14) * 0.4;
+
+  // 3D-Rennwagen sanft über die Strecke bewegen
+  state.players.forEach((p, idx) => {
+    const entry = carMeshes[p.id];
+    if (!entry) return;
+    entry.visualPos += (p.pos - entry.visualPos) * 0.1;
+
+    if (!p.onStartPad && !p.onTrack) {
+      // Wartet noch neben der Box
+      entry.mesh.position.set(4.5 + idx * 1.35, 0.02, 26.2);
+      entry.mesh.rotation.y = Math.PI;
+    } else if (p.onStartPad && !p.onTrack) {
+      // Steht auf dem roten START-Platz
+      entry.mesh.position.set(4.8 + (idx % 3) * 1.45, 0.05, 23.6 + Math.floor(idx / 3) * 1.5);
+      entry.mesh.rotation.y = Math.PI;
+    } else {
+      const t = Math.min(1, Math.max(0, entry.visualPos / 160));
+      const pt = trackCurve.getPointAt(t);
+      const tan = trackCurve.getTangentAt(t);
+      const sideOffset = ((idx % 2 === 0 ? -1 : 1) * 0.28);
+      const angle = Math.atan2(tan.x, tan.z);
+      entry.mesh.position.set(
+        pt.x + Math.cos(angle) * sideOffset,
+        pt.y + 0.14,
+        pt.z - Math.sin(angle) * sideOffset
+      );
+      entry.mesh.rotation.y = angle;
+    }
+  });
+
+  // 3D-Würfel-Animation
+  if (diceAnimTime > 0) {
+    diceAnimTime -= 0.016;
+    diceMeshes.forEach((d, i) => {
+      if (!state.kept[i]) {
+        d.position.y = 0.7 + Math.abs(Math.sin(diceAnimTime * 18 + i)) * 2.2;
+        d.rotation.x += 0.28;
+        d.rotation.y += 0.34;
+      }
+    });
+  } else {
+    const rotMap = {
+      1: [0, 0, Math.PI / 2],
+      6: [0, 0, -Math.PI / 2],
+      2: [0, 0, 0],
+      5: [Math.PI, 0, 0],
+      3: [-Math.PI / 2, 0, 0],
+      4: [Math.PI / 2, 0, 0]
+    };
+    diceMeshes.forEach((d, i) => {
+      d.position.y += ((state.kept[i] ? 1.15 : 0.7) - d.position.y) * 0.2;
+      const target = rotMap[state.dice[i]] || [0, 0, 0];
+      d.rotation.x += (target[0] - d.rotation.x) * 0.22;
+      d.rotation.y += (target[1] - d.rotation.y) * 0.22;
+      d.rotation.z += (target[2] - d.rotation.z) * 0.22;
+    });
+  }
+
+  // Dynamische Kamera
+  if (state.started && state.players.length > 0) {
+    const activeP = state.players[state.turnIndex] || state.players[0];
+    const entry = carMeshes[activeP.id];
+    if (cameraMode === 0 && entry) {
+      const targetPos = entry.mesh.position;
+      camera.position.x += (targetPos.x * 0.75 - camera.position.x) * 0.05;
+      camera.position.y += (14.5 - camera.position.y) * 0.05;
+      camera.position.z += ((targetPos.z + 14.5) - camera.position.z) * 0.05;
+      camera.lookAt(targetPos.x, targetPos.y + 0.4, targetPos.z - 1.5);
+    } else if (cameraMode === 1) {
+      camera.position.lerp(new THREE.Vector3(0, 44, 24), 0.05);
+      camera.lookAt(0, 0, 0);
+    } else {
+      camera.position.set(Math.sin(time * 0.25) * 26, 26, Math.cos(time * 0.25) * 26);
+      camera.lookAt(0, 0, 0);
+    }
+  }
+
+  renderer.render(scene, camera);
+}
+
+// ============================================================================
+// 3. SPIELLOGIK (EXAKT NACH HUGO GRÄFE ORIGINALREGELN)
+// ============================================================================
+function renderCarPicker() {
+  const box = document.getElementById('car-picker');
+  box.innerHTML = CAR_COLORS.map(c => `
+    <div class="car-chip ${c.id === selectedColor ? 'selected' : ''}" onclick="selectCar('${c.id}')">
+      <div class="car-dot" style="background:${c.hex};"></div>
+      <span>${c.name}</span>
+    </div>
+  `).join('');
+}
+
+function selectCar(id) {
+  selectedColor = id;
+  renderCarPicker();
+}
+
+function switchMode(mode) {
+  gameMode = mode;
+  document.getElementById('tab-local').classList.toggle('active', mode === 'local');
+  document.getElementById('tab-online').classList.toggle('active', mode === 'online');
+  document.getElementById('panel-local').style.display = mode === 'local' ? 'block' : 'none';
+  document.getElementById('panel-online').style.display = mode === 'online' ? 'block' : 'none';
+}
+
+function startLocalGame() {
+  const name = document.getElementById('player-name').value.trim() || 'Fahrer 1';
+  const opp = document.getElementById('local-opponents').value;
+  const availColors = CAR_COLORS.filter(c => c.id !== selectedColor);
+
+  const players = [{
+    id: 'p1', name, color: selectedColor, isAI: false,
+    onStartPad: false, onTrack: false, pos: 0, skipTurns: 0,
+    eliminated: false, waitingForPass: false, waitingForAll: false
+  }];
+
+  if (opp === 'ai') {
+    players.push({
+      id: 'ai1', name: 'Silberpfeil (KI)', color: availColors[0].id, isAI: true,
+      onStartPad: false, onTrack: false, pos: 0, skipTurns: 0,
+      eliminated: false, waitingForPass: false, waitingForAll: false
+    });
+  } else {
+    const count = opp === '3p' ? 3 : 2;
+    for (let i = 1; i < count; i++) {
+      players.push({
+        id: 'p' + (i + 1), name: 'Fahrer ' + (i + 1), color: availColors[i - 1].id, isAI: false,
+        onStartPad: false, onTrack: false, pos: 0, skipTurns: 0,
+        eliminated: false, waitingForPass: false, waitingForAll: false
+      });
+    }
+  }
+
+  state.players = players;
+  state.started = true;
+  state.turnIndex = 0;
+  state.statusMsg = `${players[0].name} beginnt! Würfle zwei Sechsen für den Start.`;
+  launchBoardUI();
+}
+
+function launchBoardUI() {
+  document.getElementById('lobby-screen').style.display = 'none';
+  document.getElementById('hud').style.display = 'flex';
+  syncCarMeshes();
+  updateHUD();
+}
+
+function isMyTurn() {
+  if (!state.started) return false;
+  const cur = state.players[state.turnIndex];
+  if (!cur || cur.isAI) return false;
+  if (gameMode === 'local') return true;
+  return cur.id === myPeerId;
+}
+
+function onRollClick() {
+  if (!isMyTurn() || !state.canRoll) return;
+  if (gameMode === 'online' && !isHost) {
+    hostConn.send({ type: 'ACTION_ROLL' });
+    return;
+  }
+  executeRoll();
+}
+
+function executeRoll() {
+  const cur = state.players[state.turnIndex];
+  if (!cur) return;
+
+  diceAnimTime = 0.55;
+
+  // Wenn alle 3 Würfel neu geworfen werden müssen (nach Dreierpasch oder Startphase)
+  if (!cur.onTrack || state.mustRollAllAfterTriple) {
+    state.kept = [false, false, false];
+    state.mustRollAllAfterTriple = false;
+  } else {
+    // Vorherige 1er und 5er automatisch fixieren, falls nicht manuell gewählt
+    for (let i = 0; i < 3; i++) {
+      if (state.dice[i] === 1 || state.dice[i] === 5) state.kept[i] = true;
+    }
+    if (state.kept.every(Boolean)) state.kept = [false, false, false];
+  }
+
+  const rolledIndices = [];
+  for (let i = 0; i < 3; i++) {
+    if (!state.kept[i]) {
+      state.dice[i] = Math.floor(Math.random() * 6) + 1;
+      rolledIndices.push(i);
+    }
+  }
+
+  // STARTPHASE: 2 Sechsen nötig
+  if (!cur.onTrack) {
+    const sixes = state.dice.filter(d => d === 6).length;
+    if (!cur.onStartPad) {
+      if (sixes >= 2) {
+        cur.onStartPad = true;
+        cur.onTrack = true;
+        cur.pos = 0;
+        state.statusMsg = `🎉 Doppel-Sechs! ${cur.name} steht an der Startlinie und darf sofort losfahren!`;
+        state.canRoll = true;
+      } else if (sixes === 1) {
+        cur.onStartPad = true;
+        state.statusMsg = `🎲 Eine Sechs! ${cur.name} stellt seinen Wagen auf den Startplatz. Nächster Spieler!`;
+        endTurnDelayed();
+      } else {
+        state.statusMsg = `Keine Sechs für ${cur.name}. Nächster Spieler ist dran.`;
+        endTurnDelayed();
+      }
+    } else {
+      if (sixes >= 1) {
+        cur.onTrack = true;
+        cur.pos = 0;
+        state.statusMsg = `🏁 Zweite Sechs! ${cur.name} rückt an die Startlinie und gibt Gas!`;
+        state.canRoll = true;
+      } else {
+        state.statusMsg = `${cur.name} braucht noch eine 6 für die Startlinie.`;
+        endTurnDelayed();
+      }
+    }
+    broadcastAndRender();
+    return;
+  }
+
+  // RENNPHASE: Dreierpasch auf einen Wurf prüfen
+  if (rolledIndices.length === 3 && state.dice[0] === state.dice[1] && state.dice[1] === state.dice[2]) {
+    const val = state.dice[0];
+    const pts = val === 1 ? 500 : (val === 2 ? 400 : 300);
+    state.turnKm += pts;
+    state.mustRollAllAfterTriple = true;
+    state.statusMsg = `🔥 DREIERPASCH (${val}er) = +${pts} km! Gesamt im Zug: ${state.turnKm} km. Alle 3 Würfel nochmal oder Fahren!`;
+    broadcastAndRender();
+    return;
+  }
+
+  // Normale Zählung: 1 = 100 km, 5 = 50 km
+  let gained = 0;
+  rolledIndices.forEach(i => {
+    if (state.dice[i] === 1) { gained += 100; state.kept[i] = true; }
+    if (state.dice[i] === 5) { gained += 50; state.kept[i] = true; }
+  });
+
+  if (gained > 0) {
+    state.turnKm += gained;
+    if (state.kept.every(Boolean)) {
+      state.mustRollAllAfterTriple = true;
+      state.statusMsg = `⚡ Alle 3 Würfel punkten! (${state.turnKm} km). Alle 3 nochmal werfen oder jetzt Fahren!`;
+    } else {
+      state.statusMsg = `✅ +${gained} km gewürfelt (Zug: ${state.turnKm} km). Weiterwürfeln oder Fahren!`;
+    }
+  } else {
+    state.turnKm = 0;
+    state.statusMsg = `💥 Niete! Keine 1 oder 5 gewürfelt – der Zug verfällt!`;
+    endTurnDelayed();
+  }
+
+  broadcastAndRender();
+}
+
+function toggleKeepDie(idx) {
+  if (!isMyTurn() || state.turnKm === 0) return;
+  if (state.dice[idx] !== 1 && state.dice[idx] !== 5) return;
+  state.kept[idx] = !state.kept[idx];
+  updateHUD();
+}
+
+function onBankClick() {
+  if (!isMyTurn() || state.turnKm <= 0) return;
+  if (gameMode === 'online' && !isHost) {
+    hostConn.send({ type: 'ACTION_BANK' });
+    return;
+  }
+  executeMoveAndObstacles();
+}
+
+function executeMoveAndObstacles() {
+  const cur = state.players[state.turnIndex];
+  const steps = Math.round(state.turnKm / 50);
+  const oldPos = cur.pos;
+  cur.pos = Math.min(160, cur.pos + steps);
+  state.turnKm = 0;
+  state.kept = [false, false, false];
+
+  // Prüfen, ob ein wartender Wagen (Nr. 5 oder Nr. 12) überholt wurde
+  state.players.forEach(other => {
+    if (other.id !== cur.id && other.onTrack && !other.eliminated) {
+      if (other.waitingForPass && oldPos <= other.pos && cur.pos > other.pos) {
+        other.waitingForPass = false;
+      }
+      if (other.waitingForAll) {
+        const allPassed = state.players.every(p => p.id === other.id || p.eliminated || p.pos > other.pos);
+        if (allPassed) other.waitingForAll = false;
+      }
+    }
+  });
+
+  let msg = `🏎️ ${cur.name} fährt auf ${cur.pos * 50} km!`;
+
+  // Siegprüfung (8000 km = Feld 160)
+  if (cur.pos >= 160) {
+    state.statusMsg = `🏆 ZIEL ERREICHT! ${cur.name} gewinnt das Autorennen wie noch nie` + (state.pot > 0 ? ` und kassiert ${state.pot} Spielmarken!` : '!');
+    state.canRoll = false;
+    broadcastAndRender();
+    return;
+  }
+
+  // Hindernisse 1 bis 12 auswerten
+  const obs = OBSTACLES[cur.pos];
+  if (obs) {
+    msg += ` ⚠️ Punkt ${obs.nr}: ${obs.title} ${obs.desc}`;
+    switch (obs.nr) {
+      case 1: cur.skipTurns = 1; break;
+      case 2: cur.skipTurns = 2; break;
+      case 3: state.pot += 5; break;
+      case 4: cur.pos = 60; break; // 3000 km
+      case 5: {
+        const isLast = state.players.every(p => p.id === cur.id || p.eliminated || p.pos >= cur.pos);
+        if (isLast) cur.skipTurns = 1;
+        else cur.waitingForPass = true;
+        break;
+      }
+      case 6: cur.skipTurns = 1; state.pot += 5; break;
+      case 7: {
+        const ahead = state.players
+          .filter(p => p.id !== cur.id && p.onTrack && !p.eliminated && p.pos > cur.pos)
+          .sort((a, b) => a.pos - b.pos)[0];
+        if (ahead) {
+          cur.pos = Math.max(cur.pos, ahead.pos - 1);
+        } else {
+          state.statusMsg = msg + ' (Kein Wagen voraus – du darfst nochmal würfeln!)';
+          broadcastAndRender();
+          return;
+        }
+        break;
+      }
+      case 8: cur.eliminated = true; break;
+      case 9: cur.pos = 101; break; // Zurück auf Punkt 8 (ohne Alkohol-Strafe)
+      case 10: {
+        const behind = state.players
+          .filter(p => p.id !== cur.id && p.onTrack && !p.eliminated && p.pos < cur.pos)
+          .sort((a, b) => b.pos - a.pos)[0];
+        if (behind) cur.pos = Math.max(0, behind.pos - 1);
+        else state.pot += 5;
+        break;
+      }
+      case 11: cur.skipTurns = 2; break;
+      case 12: {
+        const othersBehind = state.players.some(p => p.id !== cur.id && !p.eliminated && p.pos < cur.pos);
+        if (othersBehind) cur.waitingForAll = true;
+        break;
+      }
+    }
+  }
+
+  state.statusMsg = msg;
+  advanceTurn();
+  broadcastAndRender();
+}
+
+function endTurnDelayed() {
+  state.canRoll = false;
+  setTimeout(() => {
+    advanceTurn();
+    broadcastAndRender();
+  }, 1150);
+}
+
+function advanceTurn() {
+  state.turnKm = 0;
+  state.kept = [false, false, false];
+  state.canRoll = true;
+
+  for (let attempt = 0; attempt < state.players.length * 2; attempt++) {
+    state.turnIndex = (state.turnIndex + 1) % state.players.length;
+    const p = state.players[state.turnIndex];
+    if (p.eliminated) continue;
+    if (p.skipTurns > 0) {
+      p.skipTurns--;
+      state.statusMsg = `⏸️ ${p.name} muss aussetzen (noch ${p.skipTurns}×).`;
+      continue;
+    }
+    if (p.waitingForPass || p.waitingForAll) {
+      state.statusMsg = `🔧 ${p.name} wartet in der Panne auf Überholer.`;
+      continue;
+    }
+    if (p.isAI) {
+      setTimeout(runAITurn, 900);
+    }
+    return;
+  }
+}
+
+function runAITurn() {
+  const ai = state.players[state.turnIndex];
+  if (!ai || !ai.isAI || !state.started) return;
+
+  if (!ai.onTrack) {
+    executeRoll();
+    return;
+  }
+  executeRoll();
+  if (state.turnKm > 0 && state.players[state.turnIndex].id === ai.id) {
+    setTimeout(() => {
+      if (state.turnKm >= 150 || Math.random() > 0.45) {
+        executeMoveAndObstacles();
+      } else {
+        runAITurn();
+      }
+    }, 950);
+  }
+}
+
+// ============================================================================
+// 4. PEERJS ECHTZEIT-MULTIPLAYER (WHATSAPP-EINLADUNGSLINK)
+// ============================================================================
+function createOnlineRoom() {
+  isHost = true;
+  roomCode = Math.random().toString(36).substring(2, 6).toUpperCase();
+  const fullId = 'autorennen-graefe-' + roomCode;
+  document.getElementById('online-setup').style.display = 'none';
+  document.getElementById('online-lobby-active').style.display = 'block';
+  document.getElementById('btn-host-start').style.display = 'block';
+  document.getElementById('net-status').textContent = '⏳ Erstelle Raum ' + roomCode + '...';
+
+  peer = new Peer(fullId);
+  peer.on('open', id => {
+    myPeerId = id;
+    const name = document.getElementById('player-name').value.trim() || 'Gastgeber';
+    state.players = [{
+      id: myPeerId, name, color: selectedColor, isAI: false,
+      onStartPad: false, onTrack: false, pos: 0, skipTurns: 0,
+      eliminated: false, waitingForPass: false, waitingForAll: false
+    }];
+    document.getElementById('net-status').textContent = `✅ Raum ${roomCode} aktiv! Schicke jetzt den WhatsApp-Link:`;
+    renderOnlinePlayers();
+  });
+
+  peer.on('connection', conn => {
+    connections.push(conn);
+    conn.on('data', data => {
+      if (data.type === 'JOIN') {
+        const usedColors = state.players.map(p => p.color);
+        const col = usedColors.includes(data.color)
+          ? (CAR_COLORS.find(c => !usedColors.includes(c.id))?.id || 'blue')
+          : data.color;
+        state.players.push({
+          id: conn.peer, name: data.name || 'Mitspieler', color: col, isAI: false,
+          onStartPad: false, onTrack: false, pos: 0, skipTurns: 0,
+          eliminated: false, waitingForPass: false, waitingForAll: false
+        });
+        renderOnlinePlayers();
+        broadcastState();
+      } else if (data.type === 'ACTION_ROLL') {
+        if (state.players[state.turnIndex]?.id === conn.peer) executeRoll();
+      } else if (data.type === 'ACTION_BANK') {
+        if (state.players[state.turnIndex]?.id === conn.peer) executeMoveAndObstacles();
+      }
+    });
+  });
+}
+
+function joinOnlineRoom(codeOverride) {
+  isHost = false;
+  roomCode = (codeOverride || document.getElementById('join-code-input').value).trim().toUpperCase();
+  if (!roomCode) return alert('Bitte einen Raum-Code eingeben!');
+
+  document.getElementById('online-setup').style.display = 'none';
+  document.getElementById('online-lobby-active').style.display = 'block';
+  document.getElementById('net-status').textContent = `⏳ Verbinde mit Raum ${roomCode}...`;
+
+  peer = new Peer();
+  peer.on('open', id => {
+    myPeerId = id;
+    hostConn = peer.connect('autorennen-graefe-' + roomCode);
+    hostConn.on('open', () => {
+      document.getElementById('net-status').textContent = `✅ Verbunden mit Raum ${roomCode}! Warte auf Start...`;
+      const name = document.getElementById('player-name').value.trim() || 'Mitspieler';
+      hostConn.send({ type: 'JOIN', name, color: selectedColor });
+    });
+    hostConn.on('data', data => {
+      if (data.type === 'SYNC') {
+        const wasStarted = state.started;
+        state = data.state;
+        if (!wasStarted && state.started) launchBoardUI();
+        else if (state.started) { syncCarMeshes(); updateHUD(); }
+        else renderOnlinePlayers();
+      }
+    });
+  });
+}
+
+function renderOnlinePlayers() {
+  const list = document.getElementById('online-players-list');
+  list.innerHTML = state.players.map(p => {
+    const c = CAR_COLORS.find(x => x.id === p.color) || CAR_COLORS[0];
+    return `<div class="player-row">
+      <span><strong>${p.name}</strong></span>
+      <span style="display:flex;align-items:center;gap:5px;">
+        <span style="width:12px;height:12px;border-radius:50%;background:${c.hex};display:inline-block;"></span>${c.name}
+      </span>
+    </div>`;
+  }).join('');
+}
+
+function hostStartOnlineGame() {
+  if (!isHost || state.players.length < 1) return;
+  state.started = true;
+  state.turnIndex = 0;
+  state.statusMsg = `${state.players[0].name} eröffnet das Rennen! Würfle zwei Sechsen.`;
+  broadcastState();
+  launchBoardUI();
+}
+
+function broadcastState() {
+  if (!isHost) return;
+  connections.forEach(c => { if (c.open) c.send({ type: 'SYNC', state }); });
+}
+
+function broadcastAndRender() {
+  broadcastState();
+  updateHUD();
+}
+
+function getInviteUrl() {
+  const base = window.location.href.split('?')[0];
+  return `${base}?room=${roomCode}`;
+}
+
+function shareWhatsApp() {
+  const url = getInviteUrl();
+  const text = encodeURIComponent(`🏁 Komm ins 3D-Autorennen! Tippe auf den Link, um direkt im Browser mitzuspielen: ${url}`);
+  window.open(`https://wa.me/?text=${text}`, '_blank');
+}
+
+function copyInviteLink() {
+  navigator.clipboard?.writeText(getInviteUrl());
+  alert('Einladungslink kopiert:
+' + getInviteUrl());
+}
+
+// ============================================================================
+// 5. HUD & DOWNLOAD-FUNKTION
+// ============================================================================
+function updateHUD() {
+  const sb = document.getElementById('scoreboard');
+  sb.innerHTML = `<div style="font-size:10px;font-weight:800;color:#78350f;margin-bottom:3px;">🪙 Kasse: ${state.pot} Marken</div>` +
+    state.players.map((p, idx) => {
+      const c = CAR_COLORS.find(x => x.id === p.color) || CAR_COLORS[0];
+      const active = idx === state.turnIndex;
+      const km = p.eliminated ? 'AUS' : (p.onTrack ? `${p.pos * 50} km` : (p.onStartPad ? 'Startplatz' : 'Box'));
+      return `<div class="sb-item ${active ? 'active' : ''}">
+        <span class="sb-dot" style="background:${c.hex};"></span>
+        <span>${p.name}: ${km}</span>
+      </div>`;
+    }).join('');
+
+  document.getElementById('status-text').textContent = state.statusMsg;
+
+  for (let i = 0; i < 3; i++) {
+    const el = document.getElementById('die-' + i);
+    const val = state.dice[i];
+    el.textContent = val;
+    el.classList.toggle('kept', state.kept[i]);
+    el.classList.toggle('scoring', val === 1 || val === 5);
+  }
+
+  const mine = isMyTurn();
+  document.getElementById('btn-roll').disabled = !mine || !state.canRoll;
+  document.getElementById('btn-bank').disabled = !mine || state.turnKm <= 0;
+}
+
+function cycleCamera() {
+  cameraMode = (cameraMode + 1) % 3;
+  document.getElementById('cam-label').textContent = ['Verfolger', 'Übersicht', 'Helikopter'][cameraMode];
+}
+
+function toggleRules(show) {
+  document.getElementById('rules-modal').style.display = show ? 'flex' : 'none';
+}
+
+function downloadSelfHtml() {
+  const blob = new Blob([document.documentElement.outerHTML], { type: 'text/html;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'index.html';
+  a.click();
+}
+
+// Initialisierung & Check auf ?room= Einladungslink
+window.addEventListener('DOMContentLoaded', () => {
+  renderCarPicker();
+  init3D();
+  const params = new URLSearchParams(window.location.search);
+  const invitedRoom = params.get('room');
+  if (invitedRoom) {
+    switchMode('online');
+    document.getElementById('join-code-input').value = invitedRoom.toUpperCase();
+    document.getElementById('player-name').value = 'Gastspieler';
+  }
+});
+</script>
+</body>
+</html>
