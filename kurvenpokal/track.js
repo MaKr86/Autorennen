@@ -8,6 +8,194 @@ const path=new T.CatmullRomCurve3([
 ].map(([y,x])=>new V((640-y)/10,0,(x-311)/10)));
 path.arcLengthDivisions=1200;
 const point=n=>path.getPointAt(Math.min(1,Math.max(0,n/finish)));
+const smooth=(x,a,b)=>T.MathUtils.smoothstep(x,a,b);
+const routeSamples=path.getSpacedPoints(1040);
+function hill(x,z){
+  const edge=smooth(63-Math.abs(x),0,6)*smooth(31-Math.abs(z),0,5);
+  const relief=.85+.48*Math.sin(x*.16+z*.13)+.29*Math.cos(z*.32-x*.11);
+  return relief*edge*(1-smooth(x,20,31))*(1-smooth(-x,26,38)*smooth(z,1,9));
+}
+const banks=new Float32Array(513*257).fill(100);
+for(let i=0;i<routeSamples.length;i++){
+  const n=i*finish/1040;
+  if(n>66&&n<73)continue;
+  const {x,z}=routeSamples[i];
+  const cx=(x+64)*4,cz=(z+32)*4;
+  for(let j=Math.max(0,Math.floor(cz-28));j<=Math.min(256,cz+28);j++){
+    for(let k=Math.max(0,Math.floor(cx-28));k<=Math.min(512,cx+28);k++){
+      const index=j*513+k;
+      banks[index]=Math.min(banks[index],((k-cx)**2+(j-cz)**2)/16);
+    }
+  }
+}
+function ground(x,z){
+  const distance=Math.sqrt(banks[Math.round((z+32)*4)*513+Math.round((x+64)*4)]??100);
+  const border=smooth(distance,3.05,5.7);
+  const grade=hill(x,z);
+  return grade+border*grade*(.63+.32*Math.sin(x*.9+z*.54));
+}
+function bridge(n){
+  return 3.72*smooth(n,63.7,68.1)*(1-smooth(n,70.6,76.1));
+}
+function deck(n,x,z){
+  return .068+hill(x,z)+bridge(n);
+}
+function landscape(){
+  const geometry=new T.PlaneGeometry(128,64,512,256);
+  const positions=geometry.attributes.position;
+  for(let i=0;i<positions.count;i++){
+    positions.setZ(i,ground(positions.getX(i),-positions.getY(i)));
+  }
+  positions.needsUpdate=true;
+  geometry.computeVertexNormals();
+  return geometry;
+}
+function pavement(){
+  const canvas=document.createElement('canvas');
+  canvas.width=2048;canvas.height=2560;
+  const ctx=canvas.getContext('2d');
+  for(let i=0;i<finish;i++){
+    ctx.save();ctx.translate(i%16*128,Math.floor(i/16)*256);
+    const marker=markers.indexOf(i+1);
+    ctx.fillStyle=marker>0?'#ab3726':i%2?'#40474b':'#494e53';
+    ctx.fillRect(0,0,128,256);
+    ctx.fillStyle='#cec5a8';ctx.fillRect(0,0,2,256);
+    for(const y of [2,237]){
+      ctx.fillStyle=i%2?'#f2dfb6':'#cc3726';ctx.fillRect(0,y,128,17);
+    }
+    ctx.fillStyle='#fae5ac';ctx.fillRect(39,126,50,4);
+    ctx.fillStyle='#fff5db';ctx.textAlign='center';ctx.font='bold 24px sans-serif';
+    ctx.fillText((i+1)*50+' m',64,51,117);
+    if(marker>0)ctx.fillText('№ '+marker,64,222);
+    if(i===0||i===finish-1){
+      for(let j=0;j<12;j++)for(let k=0;k<2;k++){
+        ctx.fillStyle=(j+k)%2?'#141c20':'#fff9e6';
+        ctx.fillRect((i===0?0:96)+k*16,j*21.34,16,22);
+      }
+      ctx.fillStyle='#ffde8a';ctx.fillText((i+1)*50+' m',i===0?79:48,211,88);
+    }
+    ctx.restore();
+  }
+  const pixels=ctx.getImageData(0,0,canvas.width,canvas.height);
+  for(let i=0;i<pixels.data.length;i+=4){
+    const value=(Math.random()-.5)*17;
+    for(let c=0;c<3;c++)pixels.data[i+c]+=value;
+  }
+  ctx.putImageData(pixels,0,0);
+  const texture=new T.CanvasTexture(canvas);
+  texture.encoding=T.sRGBEncoding;texture.anisotropy=8;
+  return texture;
+}
+function roadPoint(n,offset,dy=0){
+  const p=point(n),d=path.getTangentAt(n/finish);
+  p.x-=d.z*offset;p.z+=d.x*offset;
+  p.y=deck(n,p.x,p.z)+dy;
+  return p;
+}
+function makeRoad(scene){
+  const vertices=[],uv=[],indices=[];
+  for(let i=0;i<finish;i++){
+    for(let j=0;j<=12;j++){
+      for(let k=0;k<=6;k++){
+        const p=roadPoint(i+j/12,k-3);
+        const a=vertices.length/3;
+        vertices.push(p.x,p.y,p.z);
+        uv.push((i%16+(1+j*126/12)/128)/16,1-(Math.floor(i/16)+(1+254*k/6)/256)/10);
+        if(k&&j)indices.push(a-8,a-7,a,a-8,a,a-1);
+      }
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geo.setIndex(indices);geo.computeVertexNormals();
+  const road=new T.Mesh(geo,new T.MeshLambertMaterial({map:pavement(),side:T.DoubleSide}));
+  road.receiveShadow=true;scene.add(road);
+  const viaduct=new T.Group();scene.add(viaduct);
+  function beam(a,b,width,height,color){
+    const mid=a.clone().lerp(b,.5);
+    const mesh=part(viaduct,cube,color,mid.x,mid.y,mid.z,width,height,a.distanceTo(b)+.035);
+    mesh.lookAt(b);
+  }
+  // The underside follows the same camber as the road, including the inside of the bend.
+  const structure=[],faces=[];
+  for(let i=0;i<=144;i++){
+    const n=64+i/12;
+    const profile=[[-3,-.012],[-3,-.42],[-2,-.42],[-1,-.42],[0,-.42],[1,-.42],[2,-.42],[3,-.42],[3,-.012]];
+    for(let j=0;j<profile.length;j++){
+      const p=roadPoint(n,...profile[j]),a=structure.length/3;
+      structure.push(p.x,p.y,p.z);
+      if(i&&j)faces.push(a-10,a-9,a,a-10,a,a-1);
+    }
+  }
+  const baseGeo=new T.BufferGeometry();
+  baseGeo.setAttribute('position',new T.Float32BufferAttribute(structure,3));
+  baseGeo.setIndex(faces);baseGeo.computeVertexNormals();
+  viaduct.add(new T.Mesh(baseGeo,new T.MeshLambertMaterial({color:0x70685d,side:T.DoubleSide})));
+  for(let i=0;i<48;i++){
+    const n=64+i/4;
+    for(const side of [-1,1]){
+      const x=side*2.97;
+      const a=roadPoint(n,x),b=roadPoint(n+.25,x);
+      beam(a,b,.17,.27,'#f3d9a8');
+      if(n<65||n>75)continue;
+      for(const lift of [.41,.75])beam(roadPoint(n,x,lift),roadPoint(n+.25,x,lift),.092,.075,'#9b3422');
+      if(i%2===0)part(viaduct,cube,'#713327',a.x,a.y+.4,a.z,.13,.86,.13);
+    }
+  }
+  for(const n of [66,67.3,71.4,73.2]){
+    for(const side of [-1,1]){
+      const p=roadPoint(n,side*2.23,-.34),base=ground(p.x,p.z);
+      if(p.y<=base)continue;
+      part(viaduct,tube,'#b09a80',p.x,(p.y+base)/2,p.z,.37,p.y-base,.37);
+      part(viaduct,tube,'#d7c7ab',p.x,p.y-.15,p.z,.54,.27,.54);
+    }
+  }
+}
+function river(scene,clock){
+  const stream=new T.CatmullRomCurve3([[59,-29],[55,-19],[46,-14],[40,-10],[36,-4],[37,3],[43,7],[49,8],[54,15],[61,21]].map(([x,z])=>new V(x,0,z)));
+  const positions=[],indices=[],uv=[];
+  for(let j=0;j<=180;j++){
+    const t=j/180,p=stream.getPointAt(t),d=stream.getTangentAt(t);
+    const width=1.86+Math.sin(Math.PI*t)**2*2.5+.25*Math.sin(t*37);
+    for(let k=0;k<=16;k++){
+      const u=k/8-1,a=positions.length/3;
+      positions.push(p.x-d.z*width*u,.027,p.z+d.x*width*u);
+      uv.push(u,t*62);
+      if(k&&j)indices.push(a-18,a-17,a,a-18,a,a-1);
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geo.setIndex(indices);
+  const water=new T.ShaderMaterial({
+    uniforms:{time:clock},side:T.DoubleSide,
+    vertexShader:`uniform float time;
+      varying vec2 v;
+      void main(){
+        v=uv;
+        vec3 p=position;
+        p.y+=.013*sin(v.y*2.2-time*3.+v.x*4.)+.008*cos(v.x*13.+v.y-time*2.);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+      }`,
+    fragmentShader:`uniform float time;
+      varying vec2 v;
+      void main(){
+        float x=v.x+.035*sin(v.y*2.-time*2.);
+        float y=v.y-time*1.6;
+        float foam=smoothstep(.86,1.,abs(x));
+        float waves=sin(y*4.+sin(x*14.+y)*.8)+.53*cos(y*2.+x*9.-time);
+        float glint=smoothstep(1.27,1.52,waves);
+        float streak=smoothstep(.9,1.,sin(x*34.+sin(y*1.3)+time))*smoothstep(.2,.8,sin(y*2.+x*11.));
+        vec3 rgb=mix(vec3(.012,.19,.28),vec3(.055,.54,.54),abs(x)*.85+.11*waves);
+        gl_FragColor=vec4(rgb+vec3(.46,.51,.49)*(glint*.65+streak*.56+foam*.9),1.);
+        #include <encodings_fragment>
+      }`
+  });
+  scene.add(new T.Mesh(geo,water));
+}
+
 function boardTexture(){
   const canvas=document.createElement('canvas');
   canvas.width=4096;canvas.height=2048;
@@ -27,30 +215,6 @@ function boardTexture(){
     g.strokeRect(-51.5-i*4.4,11.6+j*2.7,4,2.2);
   }
   g.strokeStyle='#d9b677';g.lineWidth=.35;g.strokeRect(-63,-31,126,62);
-  g.fillStyle='#307c91';g.beginPath();g.moveTo(61,-29);g.bezierCurveTo(49,-29,56,-17,40,-12);g.bezierCurveTo(22,-6,32,14,43,9);g.bezierCurveTo(55,4,50,16,61,23);g.fill();
-  for(let i=0;i<finish;i++){
-    const ring=[];
-    for(const side of [-1,1])for(let j=0;j<=32;j++){
-      const n=i+(side===1?32-j:j)/32;
-      const station=n;
-      const p=point(station),d=path.getTangentAt(station/finish);
-      ring.push([p.x-d.z*side*3,p.z+d.x*side*3]);
-    }
-    g.beginPath();ring.forEach(([x,z])=>g.lineTo(x,z));g.closePath();
-    const k=i+1;
-    const marker=markers.indexOf(k);
-    g.fillStyle=marker>0?'#9b3024':i%2?'#41474c':'#484f54';
-    g.fill();g.lineWidth=.055;g.strokeStyle='#d5ccad';g.stroke();
-    const p=point(i+.5),d=path.getTangentAt((i+.5)/finish);
-    g.save();g.translate(p.x,p.z);g.rotate(-Math.atan2(d.x,d.z)+Math.PI/2);
-    for(const side of [-1,1]){
-      g.fillStyle=i%2?'#db4734':'#fff4d5';g.fillRect(-1.04,side*2.7-.18,2.1,.36);
-    }
-    g.fillStyle='#ffecc2';g.font='bold .56px sans-serif';g.textAlign='center';
-    g.fillText(marker>0?'№ '+marker:String(k),0,-1.86);
-    g.fillStyle='#f9e3ac';g.fillRect(-.46,-.05,.92,.1);
-    g.restore();
-  }
   for(const z of [14.1,24.5]){
     for(let i=0;i<10;i++)for(let j=0;j<2;j++){
       g.fillStyle=(i+j)%2?'#15201c':'#fff';g.fillRect(-47.5+j*.6,z-3+i*.6,.61,.61);
@@ -108,12 +272,20 @@ function woodland(scene,random,samples,clock,focus){
   const batches=new Map(),dummy=new T.Object3D();
   function add(shape,x,y,z,width,height,paint){
     if(!batches.has(shape))batches.set(shape,[]);
-    dummy.position.set(x,y,z);dummy.scale.set(width,height,width);
+    dummy.position.set(x,y+ground(x,z),z);dummy.scale.set(width,height,width);
     dummy.rotation.y=random()*6.28;dummy.updateMatrix();
     batches.get(shape).push([dummy.matrix.clone(),new T.Color(paint).convertSRGBToLinear()]);
   }
-  const pine=new T.ConeGeometry(1,1,8),wood=new T.CylinderGeometry(.72,1,1,7);
-  const leaf=new T.IcosahedronGeometry(1,0);
+  const pine=new T.ConeGeometry(1,1,16,3),wood=new T.CylinderGeometry(.72,1,1,7);
+  const needles=pine.attributes.position;
+  for(let i=0;i<needles.count;i++){
+    const angle=Math.atan2(needles.getX(i),needles.getZ(i));
+    const scallop=Math.cos(angle*8);
+    const spread=1+.13*scallop;
+    needles.setXYZ(i,needles.getX(i)*spread,needles.getY(i)-.065*scallop*(.5-needles.getY(i)),needles.getZ(i)*spread);
+  }
+  pine.computeVertexNormals();
+  const leaf=new T.IcosahedronGeometry(1,1);
   for(let i=0;i<2350;i++){
     const x=random()*123-61.5,z=random()*59-29.5;
     if((x>29&&Math.abs(z)<24)||(x< -37&&z>8))continue;
@@ -126,6 +298,10 @@ function woodland(scene,random,samples,clock,focus){
     }else{
       const gold=random()<.28;
       add(leaf,x,h*.55,z,h*.26,h*.29,gold?'#cb6125':'#598332');
+      for(let j=0;j<4;j++){
+        const a=j*1.57+x;
+        add(leaf,x+h*.19*Math.cos(a),h*(.5+.11*random()),z+h*.19*Math.sin(a),h*.15,h*.18,gold?'#f68d2c':'#76a532');
+      }
       add(leaf,x-.21,h*.72,z+.05,h*.22,h*.26,gold?'#ffa52d':'#92bc38');
     }
   }
@@ -159,7 +335,10 @@ function woodland(scene,random,samples,clock,focus){
         float reveal=max(lateral,above);
         if(cameraPosition.y>80.)reveal=1.;
         vReveal=mix(.13,1.,reveal);
-        transformed.x+=.025*anchor.y*sin(uTime*1.8+anchor.x*.54+anchor.z*.28);
+        float gust=sin(uTime*1.23+anchor.x*.31+anchor.z*.27)+.35*sin(uTime*2.7+anchor.z*.6);
+        float flex=max(0.,anchor.y+position.y*instanceMatrix[1].y);
+        vec3 sway=vec3(.012*flex*flex*gust,0.,.023*flex*cos(uTime*1.6+anchor.x*.28));
+        transformed+=vec3(dot(instanceMatrix[0].xyz,sway),dot(instanceMatrix[1].xyz,sway),dot(instanceMatrix[2].xyz,sway))/vec3(dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz),dot(instanceMatrix[1].xyz,instanceMatrix[1].xyz),dot(instanceMatrix[2].xyz,instanceMatrix[2].xyz));
       `);
     };
     const mesh=new T.InstancedMesh(geo,material,items.length);
@@ -187,7 +366,7 @@ function fox(scene,x,z,side){
     head.rotation.y=.48*Math.sin(t*1.8+x);
     head.rotation.z=.18*Math.cos(t*2.1+z);
     tail.rotation.z=-.42+.32*Math.sin(t*3+x);
-    animal.position.y=Math.max(0,Math.sin(t*2+x)-.87)*2.1;
+    animal.position.y=ground(x,z)+Math.max(0,Math.sin(t*2+x)-.87)*2.1;
   };
 }
 function makeDice(scene){
@@ -232,13 +411,23 @@ function makeDice(scene){
       const across=(i-(move.dice.length-1)/2)*1.23;
       die.position.copy(car.position);
       die.position.add(new V(2.4-5.8*(1-t)**2,0,across).applyAxisAngle(new V(0,1,0),car.rotation.y));
-      die.position.y=.53*size+bounce+1.6*(1-t)**4;
+      const rollStation=T.MathUtils.clamp(car.userData.station+(2.4-5.8*(1-t)**2)/3.32,0,finish);
+      die.position.y=deck(rollStation,die.position.x,die.position.z)+.53*size+bounce+1.6*(1-t)**4;
     });
   };
 }
-function controls(canvas){
+function controls(canvas,focus){
   const view={yaw:0,zoom:1,tilt:1,touched:false};
   const fingers=new Map();
+  const explore=document.getElementById('explore');
+  function setExplore(on){
+    view.pan=on?focus.clone():null;
+    view.touched=true;
+    explore.setAttribute('aria-pressed',String(on));
+    explore.textContent=on?'Folgen':'Erkunden';
+  }
+  explore.onclick=()=>setExplore(!view.pan);
+  view.explore=setExplore;
   canvas.style.touchAction='none';
   function distance(){
     const [a,b]=[...fingers.values()];
@@ -261,14 +450,24 @@ function controls(canvas){
     const before=fingers.size===2?distance():0;
     fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(before)zoom(before/Math.max(1,distance()));
-    else{
+    else if(view.pan){
+      const scale=13*view.zoom/canvas.clientHeight;
+      const dx=(prior.x-e.clientX)*scale,dz=(prior.y-e.clientY)*scale*1.42;
+      const angle=view.yaw+.67;
+      view.pan.x=T.MathUtils.clamp(view.pan.x+dx*Math.cos(angle)+dz*Math.sin(angle),-62,62);
+      view.pan.z=T.MathUtils.clamp(view.pan.z-dx*Math.sin(angle)+dz*Math.cos(angle),-30,30);
+      view.pan.y=ground(view.pan.x,view.pan.z)+.5;
+    }else{
       view.yaw-=(e.clientX-prior.x)*.006;
       view.tilt=T.MathUtils.clamp(view.tilt+(e.clientY-prior.y)*.005,.72,2.7);
     }
   };
   canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=e=>fingers.delete(e.pointerId);
   canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(e.deltaY*.001));};
-  document.getElementById('center').onclick=()=>Object.assign(view,{yaw:0,zoom:1,tilt:1,touched:true});
+  document.getElementById('center').onclick=()=>{
+    setExplore(false);
+    Object.assign(view,{yaw:0,zoom:1,tilt:1,touched:true});
+  };
   return view;
 }
 function mapView(samples){
@@ -334,7 +533,7 @@ function roadster(color,seat){
 function wildlife(scene,x,z,deer){
   const body=new T.Group(),head=new T.Group();
   scene.add(body);body.add(head);
-  body.position.set(x,0,z);
+  body.position.set(x,ground(x,z),z);
   body.rotation.y=x;
   const fur=deer?'#aa5725':'#ece0bf';
   const leg=deer?.89:.28;
@@ -357,7 +556,7 @@ function wildlife(scene,x,z,deer){
   return time=>{
     head.rotation.z=deer?-.74+.72*Math.cos(time*1.6+x):.17*Math.sin(time*4);
     head.rotation.y=.48*Math.sin(time+z);
-    if(!deer)body.position.y=Math.max(0,Math.sin(time*4+x)-.53)*.92;
+    if(!deer)body.position.y=ground(x,z)+Math.max(0,Math.sin(time*4+x)-.53)*.92;
   };
 }
 
@@ -424,6 +623,7 @@ function fuelStop(scene){
   pump.add(new T.Mesh(new T.TubeGeometry(hose,26,.046,8,false),new T.MeshPhongMaterial({color:0x20201c})));
   const p=point(markers[7]-.5),d=path.getTangentAt((markers[7]-.5)/finish);
   pump.position.copy(p).add(new V(d.z*3.65,0,-d.x*3.65));
+  pump.position.y=ground(pump.position.x,pump.position.z);
   pump.rotation.y=-Math.atan2(d.z,d.x);
   return t=>{pump.children[3].rotation.y=t*1.7;};
 }
@@ -465,29 +665,16 @@ export function attachTrack(canvas,settings){
   Object.assign(sun.shadow.camera,{left:-76,right:76,top:58,bottom:-58,near:1,far:180});
   sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0003;
   part(scene,cube,'#814229',0,-1.1,0,129,2,65);
-  const board=new T.Mesh(new T.PlaneGeometry(128,64),new T.MeshLambertMaterial({map:boardTexture()}));
+  const board=new T.Mesh(landscape(),new T.MeshLambertMaterial({map:boardTexture()}));
   board.rotation.x=-Math.PI/2;scene.add(board);board.receiveShadow=true;
   let seed=283;
   const random=()=>((seed=Math.imul(seed,16807)>>>0)/4294967296);
   const samples=path.getSpacedPoints(720);
-  const drawMap=mapView(samples),view=controls(canvas);
+  const drawMap=mapView(samples);
   const clock={value:0},focus=new V(-47,0,14),eye=new V(-37,7,24);
-  board.material.onBeforeCompile=shader=>{
-    shader.uniforms.uTime=clock;
-    shader.fragmentShader='uniform float uTime;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
-      #include <map_fragment>
-      vec3 base=diffuseColor.rgb;
-      if(base.b>base.r*3.0 && base.b>base.g*1.12){
-        vec2 p=vUv*vec2(128.,64.);
-        p.x+=sin(p.y*.82+uTime*.62)*.47+sin(p.x*.9+p.y*.47)*.34;
-        p.y+=sin(p.x*.65+uTime*.64)*.34+cos(p.x*1.6+p.y*1.5)*.11;
-        float wave=sin(p.x*1.6+sin(p.y*1.1+uTime*1.1)*.7+uTime*1.4);
-        float ripples=sin(p.y*8.+sin(p.x*2.7+uTime)*1.3+uTime*3.);
-        vec3 current=mix(vec3(.012,.19,.29),vec3(.04,.55,.57),.48+.18*wave+.15*ripples);
-        diffuseColor.rgb=current+vec3(.39,.46,.44)*smoothstep(1.77,2.,ripples+wave);
-      }
-    `);
-  };
+  const view=controls(canvas,focus);
+  makeRoad(scene);
+  river(scene,clock);
   const cone=new T.ConeGeometry(1,1,9);
   for(let i=0;i<52;i++){
     const angle=i*2*Math.PI/52,h=7+random()*19;
@@ -508,12 +695,13 @@ export function attachTrack(canvas,settings){
   const arch=part(scene,cube,'#c24b35',-42,4,14.1,.2,1,7.6);
   arch.material=new T.MeshBasicMaterial({map:flag});
   woodland(scene,random,samples,clock,focus);
-  const animals=[[-46,9.85,-1.2],[-39,18.55,1.3],[-24,9.65,-1.5],[1,19,1],[14,11,-1],[34,20,1.3],[-40,-6,2],[5,-10,1.6]].map(args=>fox(scene,...args));
+  const animals=[[-46,9.85,-1.2],[-39,18.55,1.3],[-24,9.65,-1.5],[1,19,1],[14,11,-1],[34,20,1.3],[-37,-9,2],[5,-10,1.6]].map(args=>fox(scene,...args));
   for(const [x,z,deer] of [[-43,8,true],[-32,6,false],[-24,4,true],[-8,10,false],[8,6,true],[23,-2,false],[16,-17,true],[-29,-15,false],[-15,-4,true],[27,19,false]]){
     animals.push(wildlife(scene,x,z,deer));
   }
   const rollDice=makeDice(scene);
   for(const [x,z] of [[-21,-9],[11,-24],[21,4],[-14,-26]]){
+    const start=scene.children.length;
     part(scene,cube,'#f7d399',x,1,z,4,2,2.6);
     part(scene,cube,'#64372a',x,.77,z+1.32,.7,1.54,.08);
     part(scene,cube,'#96523e',x+1.3,2.91,z-.42,.48,1.5,.46);
@@ -525,6 +713,7 @@ export function attachTrack(canvas,settings){
       part(scene,cube,'#fff0c1',x+side,1,z+1.36,.76,.06,.05);
       part(scene,cube,'#88482d',x+side,.51,z+1.4,.95,.18,.22);
     }
+    for(const obj of scene.children.slice(start))obj.position.y+=ground(x,z);
   }
   // Check rigid scenery separately from the instanced trees.
   const scenery=scene.children.filter(obj=>obj.visible&&obj.isMesh&&!obj.isInstancedMesh&&obj!==board&&obj.position.y>0&&obj.position.length()<75);
@@ -621,8 +810,15 @@ export function attachTrack(canvas,settings){
       }
       p.x-=d.z*lane;p.z+=d.x*lane;
       if(n<1)p.x-=(1-n)*(1.65+Math.floor(i/2)*3.25);
-      car.position.copy(p);car.position.y=.022+.014*Math.sin(clock.value*12+i);
-      car.rotation.z=.022*Math.sin(clock.value*6+i)+swerve*.13;
+      car.userData.station=station;
+      car.position.copy(p);
+      const elevation=deck(station,p.x,p.z);
+      const slope=(deck(station+.16,p.x+d.x*.53,p.z+d.z*.53)-deck(station-.16,p.x-d.x*.53,p.z-d.z*.53))/1.06;
+      car.rotation.order='YZX';
+      car.position.y=elevation+.022+.014*Math.sin(clock.value*12+i);
+      const bank=(hill(p.x-d.z*.6,p.z+d.x*.6)-hill(p.x+d.z*.6,p.z-d.x*.6))/1.2;
+      car.rotation.x=-Math.atan(bank);
+      car.rotation.z=Math.atan(slope)+.022*Math.sin(clock.value*6+i)+swerve*.13;
       const bend=path.getTangentAt(Math.min(1,(station+1)/finish)).cross(d).y;
       car.userData.animate(clock.value+i,reduced.matches?0:bend*2);
       car.rotation.y=-Math.atan2(d.z,d.x)+swerve*.31;
@@ -631,7 +827,9 @@ export function attachTrack(canvas,settings){
     const selected=cars[move&&age<moveDuration(move)+450?move.seat:activeSeat]||cars[0];
     showSmoke(move,selected,t,age);
     indicator.visible=players.length>0;
-    indicator.position.copy(selected.position);indicator.position.y=.018;
+    indicator.position.copy(selected.position);indicator.position.y+=.045;
+    indicator.quaternion.copy(selected.quaternion);
+    indicator.rotateX(-Math.PI/2);
     indicator.scale.setScalar(overview?1.95:1+.05*Math.sin(clock.value*4));
     drawMap(cars,selected);
     rollDice(move,age,selected);
@@ -654,9 +852,15 @@ export function attachTrack(canvas,settings){
       offset.y+=3;
       target.add(new V(1,0,0).applyAxisAngle(new V(0,1,0),selected.rotation.y));
     }
-    if(mobile.matches){
+    if(mobile.matches&&!(selected.userData.station>56&&selected.userData.station<62)){
       offset.y=Math.max(offset.y,portrait?10:7);
       offset.multiplyScalar(T.MathUtils.clamp(h/available*.74,.88,1.45));
+    }
+    if(view.pan){
+      target.copy(view.pan);
+      offset.set(7,9,8.85);
+    }else if(selected.userData.station>56&&selected.userData.station<62){
+      offset.set(8,3.8,5);
     }
     offset.applyAxisAngle(new V(0,1,0),view.yaw).multiplyScalar(view.zoom);
     offset.y*=view.tilt;
@@ -684,13 +888,17 @@ export function attachTrack(canvas,settings){
     if(overview&&portrait)camera.up.set(1,0,0);
     camera.lookAt(focus);
     camera.setViewOffset(w,h,(w-right)/2,h/2-centerY,w,h);
-    clearSight(selected);
+    clearSight(view.pan?{position:focus}:selected);
     scene.fog=overview?null:mist;
     renderer.render(scene,camera);
   }
   const mist=new T.FogExp2('#e9ebd9',.006);
   renderer.setAnimationLoop(frame);
   return {
+    inspect(x,z){
+      view.explore(true);
+      view.pan.set(x,ground(x,z)+.5,z);
+    },
     toggle(){dirty=true;overview=!overview;return overview;},
     reset(){dirty=true;activeSeat=0;players=[];move=null;},
     update(next,last,seat=0){activeSeat=seat;dirty=true;renderer.shadowMap.needsUpdate=true;players=next;if(last)move={...last,start:reduced.matches?-10000:null};else if(next.every(p=>!p.position))move=null;}

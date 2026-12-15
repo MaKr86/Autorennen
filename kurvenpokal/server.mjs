@@ -19,7 +19,7 @@ const store = {
       .run(JSON.stringify(state),code,version).changes===1;
   }
 };
-const files = {'/three.min.js':['three.min.js','text/javascript'],'/':['index.html','text/html'], '/style.css':['style.css','text/css'],
+const files = {'/manifest.webmanifest':['manifest.webmanifest','application/manifest+json'],'/three.min.js':['three.min.js','text/javascript'],'/':['index.html','text/html'], '/style.css':['style.css','text/css'],
   '/client.js':['client.js','text/javascript'], '/track.js':['track.js','text/javascript'], '/race.mjs':['race.mjs','text/javascript']};
 createServer(async (req,res)=>{
   try {

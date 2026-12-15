@@ -1,6 +1,6 @@
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 const assets = {};
-for (const [file,type] of Object.entries({'three.min.js':'text/javascript','index.html':'text/html','style.css':'text/css','client.js':'text/javascript','track.js':'text/javascript','race.mjs':'text/javascript'})) {
+for (const [file,type] of Object.entries({'manifest.webmanifest':'application/manifest+json','three.min.js':'text/javascript','index.html':'text/html','style.css':'text/css','client.js':'text/javascript','track.js':'text/javascript','race.mjs':'text/javascript'})) {
   assets[file==='index.html'?'/':'/'+file]=[type,await readFile(new URL(file,import.meta.url),'utf8')];
 }
 const race = await readFile(new URL('race.mjs',import.meta.url),'utf8');

@@ -13,8 +13,8 @@ function saved(key,fallback){
 function save(key,value){
   try{localStorage.setItem('gp:'+key,JSON.stringify(value));}catch{}
 }
-const settings={motion:saved('motion',true),music:saved('music',true),effects:saved('effects',true)};
-let audio,beat=0;
+const settings={motion:saved('motion',true)};
+let audio,output,beat=0;
 function note(freq,end,duration,volume,type='sine',delay=0){
   if(!audio||audio.state!=='running')return;
   const start=audio.currentTime+delay;
@@ -24,8 +24,9 @@ function note(freq,end,duration,volume,type='sine',delay=0){
   oscillator.frequency.exponentialRampToValueAtTime(end,start+duration);
   gain.gain.setValueAtTime(.0001,start);
   gain.gain.exponentialRampToValueAtTime(volume,start+.009);
+  gain.gain.setValueAtTime(volume*.69,start+duration*.42);
   gain.gain.exponentialRampToValueAtTime(.0001,start+duration);
-  oscillator.connect(gain).connect(audio.destination);
+  oscillator.connect(gain).connect(output);
   oscillator.start(start);oscillator.stop(start+duration+.01);
 }
 function impact(delay,duration,frequency){
@@ -40,11 +41,11 @@ function impact(delay,duration,frequency){
   filter.Q.value=duration>.2?5:1;
   gain.gain.setValueAtTime(.17,start);
   gain.gain.exponentialRampToValueAtTime(.0001,start+duration);
-  noise.connect(filter).connect(gain).connect(audio.destination);
+  noise.connect(filter).connect(gain).connect(output);
   noise.start(start);
 }
 function sound(move){
-  if(!settings.effects)return;
+
   for(let i=0;i<move.dice.length;i++){
     for(const t of [.34,.68,1]){
       note(720+i*170,110,.087,.13,'triangle',t+i*.074);
@@ -60,32 +61,51 @@ function sound(move){
   if(move.rank)[392,494,587,784].forEach((n,i)=>note(n,n,.48,.07,'triangle',2.65+i*.14));
 }
 function unlock(){
-  if(!window.AudioContext)return;
-  if(!audio)audio=new AudioContext();
-  if(audio.state==='suspended')audio.resume().catch(()=>{});
+  const Context=window.AudioContext||window.webkitAudioContext;
+  if(!Context)return;
+  if(!audio||audio.state==='closed'){
+    audio=new Context();
+    const limiter=audio.createDynamicsCompressor();
+    limiter.threshold.value=-14;
+    limiter.ratio.value=5;
+    output=audio.createGain();
+    output.gain.value=1.35;
+    output.connect(limiter).connect(audio.destination);
+    if(navigator.audioSession){
+      try{navigator.audioSession.type='playback';}catch{}
+    }
+  }
+  if(audio.state!=='running')audio.resume().catch(()=>{});
 }
-document.addEventListener('pointerdown',unlock);
-document.addEventListener('keydown',unlock);
+for(const event of ['pointerdown','pointerup','touchend','click','keydown']){
+  document.addEventListener(event,unlock,{capture:true,passive:true});
+}
+document.addEventListener('visibilitychange',()=>{
+  if(audio&&!document.hidden)unlock();
+});
 const tune=[76,79,81,0,79,76,72,0,74,77,79,0,77,74,71,0,72,76,79,84,83,81,79,0,77,76,74,71,72,0,67,0];
 setInterval(()=>{
-  if(!audio||!settings.music||!room||document.hidden||get('menu').open)return;
+  if(!audio||audio.state!=='running'||document.hidden)return;
   const midi=tune[beat%tune.length];
   const hz=440*2**((midi-69)/12);
-  if(midi)note(hz,hz,.29,.022,'triangle');
+  if(midi)note(hz,hz,.29,.095,'triangle');
   if(beat%2===0){
     const bass=[130.81,98,146.83,98,130.81,110,98,130.81][Math.floor(beat/4)%8];
-    note(bass,bass,.32,.034);
+    note(bass,bass,.32,.125);
+    note(bass*2,bass*2,.23,.052,'triangle');
   }
   beat++;
 },238);
-for(const [id,label] of Object.entries({music:'Musik',effects:'Geräusche',motion:'Animationen'})){
-  const update=()=>{
-    get(id).textContent=label+' · '+(settings[id]?'An':'Aus');
-    get(id).setAttribute('aria-pressed',String(settings[id]));
-  };
-  get(id).onclick=()=>{settings[id]=!settings[id];save(id,settings[id]);update();};
-  update();
+function showMotion(){
+  get('motion').textContent='Animationen · '+(settings.motion?'An':'Aus');
+  get('motion').setAttribute('aria-pressed',String(settings.motion));
 }
+get('motion').onclick=()=>{
+  settings.motion=!settings.motion;
+  save('motion',settings.motion);
+  showMotion();
+};
+showMotion();
 const remembered=saved('lobbies',[]);
 if(!code){
   for(const entry of remembered){
@@ -279,9 +299,31 @@ function soloRoll(){
     }
   },duration+450);
 }
-function enterScreen(){
-  const root=document.documentElement;
-  if(!document.fullscreenElement&&root.requestFullscreen)root.requestFullscreen().catch(()=>{});
+const root=document.documentElement;
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+function isFull(){return !!(document.fullscreenElement||document.webkitFullscreenElement);}
+function updateScreen(){
+  const full=isFull();
+  get('full').hidden=standalone||(!full&&matchMedia('(display-mode: fullscreen)').matches);
+  get('full').textContent=full?'⛶ Verkleinern':'⛶ Vollbild';
+  get('full').ariaLabel=get('full').title=full?'Vollbild verlassen':'Vollbild';
+  get('full').setAttribute('aria-pressed',String(full));
+}
+function explainScreen(){
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+  get('screenInfo').textContent=ios?
+    'Öffne das Spiel in Safari. Wähle „Teilen“ und „Zum Home-Bildschirm“. Aktiviere „Als Web-App öffnen“, falls angeboten, und starte das Spiel über das neue Symbol.':
+    'Der Browser hat die Vollbildansicht blockiert. Öffne den Spiellink direkt in einem eigenen Tab und drücke erneut auf Vollbild.';
+  if(!get('screenHelp').open)get('screenHelp').showModal();
+}
+async function enterScreen(manual=false){
+  if(isFull()||standalone)return;
+  try{
+    if(root.requestFullscreen)await root.requestFullscreen({navigationUI:'hide'});
+    else if(root.webkitRequestFullscreen)await root.webkitRequestFullscreen();
+    else if(manual)explainScreen();
+  }catch{if(manual)explainScreen();}
+  updateScreen();
 }
 get('solo').onclick=()=>{if(!busy){enterScreen();startSolo();}};
 const menu=get('menu');
@@ -404,12 +446,11 @@ async function refresh(){
   }finally{setTimeout(refresh,650);}
 }
 refresh();
-if(!document.fullscreenEnabled)get('full').hidden=true;
 get('full').onclick=async()=>{
-  menu.close();
-  try{
-    if(document.fullscreenElement)await document.exitFullscreen();
-    else await document.documentElement.requestFullscreen();
-  }catch{notice('Dieser Browser unterstützt nur die bildschirmfüllende Seitenansicht.');}
+  if(!isFull())return enterScreen(true);
+  if(document.exitFullscreen)await document.exitFullscreen();
+  else document.webkitExitFullscreen();
 };
-document.onfullscreenchange=()=>{get('full').textContent=document.fullscreenElement?'Verkleinern':'Vollbild';};
+document.addEventListener('fullscreenchange',updateScreen);
+document.addEventListener('webkitfullscreenchange',updateScreen);
+updateScreen();
