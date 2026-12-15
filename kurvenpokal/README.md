@@ -2,6 +2,8 @@
 
 Eigenständiges 3D-Würfelrennen für 2–6 Personen. Eine Person erstellt eine Lobby und teilt den Einladungslink. Der Link öffnet die Startseite mit der ausgewählten Lobby. Nach einem Neuladen erkennt der Browser den eigenen Sitz wieder.
 
+Auf der Startseite beginnt **Solo gegen Computer spielen** sofort eine Partie gegen zwei Computerfahrer. Der Spielstand dieser Partie bleibt im offenen Tab. Solo und Online nutzen dieselben Würfel- und Streckenregeln. Feld 8 löst in beiden Modi eine zufällige Überraschung aus.
+
 ## Lokal starten
 
 Node.js 24 oder neuer. Im Projektordner `node server.mjs` starten und `http://localhost:3000` öffnen. Die Lobby-Daten liegen in einer lokalen SQLite-Datei. Der gleiche Browser teilt seine Sitzung zwischen Tabs. Zum Testen eines zweiten Sitzes eignet sich ein anderes Browserprofil.

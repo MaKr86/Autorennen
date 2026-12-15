@@ -1,11 +1,13 @@
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 const assets = {};
-for (const [file,type] of Object.entries({'index.html':'text/html','style.css':'text/css','client.js':'text/javascript','track.js':'text/javascript'})) {
+for (const [file,type] of Object.entries({'index.html':'text/html','style.css':'text/css','client.js':'text/javascript','track.js':'text/javascript','race.mjs':'text/javascript'})) {
   assets[file==='index.html'?'/':'/'+file]=[type,await readFile(new URL(file,import.meta.url),'utf8')];
 }
-const game = (await readFile(new URL('game.mjs',import.meta.url),'utf8')).replaceAll('export ','');
+const race = await readFile(new URL('race.mjs',import.meta.url),'utf8');
+const game = await readFile(new URL('game.mjs',import.meta.url),'utf8');
+const bundle = (race + game.replace(/^import .*?;\n/, '')).replaceAll('export ', '');
 await mkdir(new URL('dist/server/',import.meta.url),{recursive:true});
-await writeFile(new URL('dist/server/index.js',import.meta.url),game+`
+await writeFile(new URL('dist/server/index.js',import.meta.url),bundle+`
 const assets = ${JSON.stringify(assets)};
 export default {
   async fetch(request,env) {

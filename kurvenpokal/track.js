@@ -1,5 +1,6 @@
+import {specials,surpriseField} from './race.mjs';
 export const colors=['#fa674e','#57d8bd','#ffca62','#729bff','#e498ef','#edf2e8'];
-const specials={6:-2,11:3,16:-3,22:4,28:-2,34:3,39:-3,43:2};
+export const moveDuration = last => Math.min(2300, 450 + Math.abs(last.landed - last.from) * 130);
 const waypoints=[[-10,9],[-8,4],[-11,0],[-10,-6],[-5,-10],[2,-10],[8,-8],[10,-4],[7,0],[1,-1],[-3,0],[-4,4],[0,7],[6,7],[10,10]];
 const height=(x,z)=>Math.sin(x*.33)*.38+Math.sin(z*.39)*.43+Math.cos((x+z)*.27)*.34;
 const curve=[];
@@ -105,9 +106,10 @@ export function attachTrack(canvas){
     for(let step=0;step<=48;step++)ribbon(bg,step,1.03,.095,'#24362d','#24362d');
     for(let step=0;step<=48;step++){
       const effect=specials[step];
-      ribbon(bg,step,.86,.13,step===0||step===48?'#3a4740':effect>0?'#64b48d':effect<0?'#cf885c':step%2?'#dab789':'#ecd0a4','#674f39');
+      const surprise=step===surpriseField;
+      ribbon(bg,step,.86,.13,step===0||step===48?'#3a4740':surprise?'#c5a5df':effect>0?'#64b48d':effect<0?'#cf885c':step%2?'#dab789':'#ecd0a4','#674f39');
       const [x,z]=point(step);
-      text(bg,step===0?'START':step===48?'ZIEL':effect?(effect>0?'+':'')+effect:step,x,height(x,z)+.16,z,.40,step===0||step===48?'#fff5d8':'#3b362a');
+      text(bg,step===0?'START':step===48?'ZIEL':surprise?'8?':effect?(effect>0?'+':'')+effect:step,x,height(x,z)+.16,z,.40,step===0||step===48?'#fff5d8':'#3b362a');
     }
     const scenery = trees.map(args=>({z:args[1],draw:g=>tree(g,...args)}));
     for(const [x,z] of [[-5,-4],[8,3],[-5,8]]){
@@ -165,11 +167,12 @@ export function attachTrack(canvas){
   }
   new ResizeObserver(rebuild).observe(canvas);
   return {
+    reset(){players=[];moving=null;draw(performance.now());},
     toggle(){flat=!flat;rebuild();return flat;},
     update(next,last){
       players=next;
       if(last&&!reduced.matches){
-        moving={...last,begin:performance.now(),duration:Math.min(2300,450+Math.abs(last.landed-last.from)*130)};
+        moving={...last,begin:performance.now(),duration:moveDuration(last)};
         if(!animation)animation=requestAnimationFrame(animate);
       }else if(!moving)draw(performance.now());
     }

@@ -11,7 +11,7 @@ small{font-size:.77rem;letter-spacing:.17em;font-weight:800;color:#b8ceb6}
 h1,h2{margin:8px 0 12px;line-height:1.04;font-family:Impact,'Arial Narrow',system-ui,sans-serif;font-weight:800}h1{font-size:clamp(35px,5.5vw,76px);letter-spacing:.01em}h2{font-size:clamp(27px,2.4vw,36px);overflow-wrap:anywhere}
 .legend{position:absolute;bottom:15px;left:15px;right:15px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:.85rem}
 .legend span,.quiet{padding:9px 12px;background:#142620eb;border-radius:8px;border:1px solid #52675c;color:#f8f2df}
-.legend button{margin-left:auto}.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}.boost{background:#61d4a0}.mud{background:#e9965d}
+.legend button{margin-left:auto}.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}.boost{background:#61d4a0}.mud{background:#e9965d}.surprise{background:#c5a5df}
 .panel{padding:24px;background:#1a2924;border:1px solid var(--line);border-radius:20px;box-shadow:0 16px 42px #0003}
 p{line-height:1.55;color:var(--muted);margin:0 0 18px;font-size:1rem}
 label{display:block;font-weight:700;margin-bottom:8px}button,input{font:inherit}button{cursor:pointer;font-weight:750}button:disabled{opacity:.55;cursor:default}

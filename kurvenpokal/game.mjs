@@ -1,11 +1,5 @@
+import {randomIndex, rollTurn} from './race.mjs';
 const colors = ['#fa674e','#57d8bd','#ffca62','#729bff','#e498ef','#edf2e8'];
-const traps = {6:-2,11:3,16:-3,22:4,28:-2,34:3,39:-3,43:2};
-const randomIndex = size => {
-  let n;
-  do n = crypto.getRandomValues(new Uint8Array(1))[0]; while (n >= 256 - 256 % size);
-  return n % size;
-};
-const die = () => randomIndex(6) + 1;
 const result = (data,status=200) => Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 const error = (message,status=400) => result({error:message},status);
 const show = (room,token) => ({...room,players:room.players.map(({id,...player},seat)=>({...player,seat,you:id===token}))});
@@ -65,16 +59,7 @@ export async function api(request, store) {
         room.last=null;
         room.players.forEach(p=>{p.position=0;});
       } else if (body.action==='roll' && room.phase==='race' && room.turn===seat) {
-        const dice=[die(),die()];
-        const from=room.players[seat].position;
-        const steps=dice[0]===dice[1] ? dice[0]+dice[1]+2 : dice[0]+dice[1];
-        const landed=Math.min(48,from+steps);
-        const effect=traps[landed]??0;
-        const to=Math.min(48,landed+effect);
-        room.players[seat].position=to;
-        room.last={seat,dice,from,landed,to,effect};
-        if (to===48) room.phase='finished';
-        else room.turn=(seat+1)%room.players.length;
+        rollTurn(room);
       } else return error('Diese Aktion ist gerade nicht möglich.',409);
     }
     room.version=row.version+1;

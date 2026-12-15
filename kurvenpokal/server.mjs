@@ -20,7 +20,7 @@ const store = {
   }
 };
 const files = {'/':['index.html','text/html'], '/style.css':['style.css','text/css'],
-  '/client.js':['client.js','text/javascript'], '/track.js':['track.js','text/javascript']};
+  '/client.js':['client.js','text/javascript'], '/track.js':['track.js','text/javascript'], '/race.mjs':['race.mjs','text/javascript']};
 createServer(async (req,res)=>{
   try {
     const url = new URL(req.url,'http://localhost');

@@ -1,14 +1,18 @@
-import {attachTrack,colors} from './track.js';
+import {attachTrack,colors,moveDuration} from './track.js';
+import {rollTurn} from './race.mjs';
 const get=id=>document.getElementById(id);
 const codeFromUrl=new URL(location.href).searchParams.get('lobby');
 let code=/^[a-f0-9]{16}$/.test(codeFromUrl??'')?codeFromUrl:null;
 const key=()=> 'kurvenpokal:'+code;
 const read=()=>{try{return localStorage.getItem(key());}catch{return null;}};
 let token=code?read():null, room=null, busy=false, action=null;
+let solo=false, soloTimer=0;
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const track=attachTrack(get('board'));
 const notice=message=>{get('notice').textContent=message;};
 const invite=()=>{const u=new URL('/',location.href);u.searchParams.set('lobby',code);return u.href;};
 if(code){
+  get('solo').hidden=true;
   get('inviteLabel').textContent='DU BIST EINGELADEN';
   get('welcomeTitle').textContent='Bereit für die Alpenrunde?';
   get('welcomeText').textContent='Gib deinen Fahrernamen ein, um der Lobby beizutreten.';
@@ -30,7 +34,8 @@ function render(next){
   const move=room&&changed&&next.last&&JSON.stringify(room.last)!==JSON.stringify(next.last)?next.last:null;
   room=next;
   get('welcome').hidden=true;get('race').hidden=false;
-  get('stage').textContent={lobby:'RENNLOBBY',race:'RENNEN LÄUFT',finished:'ZIELEINLAUF'}[next.phase];
+  const stage={lobby:'RENNLOBBY',race:'RENNEN LÄUFT',finished:'ZIELEINLAUF'}[next.phase];
+  get('stage').textContent=solo?'SOLO · '+stage:stage;
   const me=next.players.find(p=>p.you), host=me?.seat===0, turn=next.players[next.turn];
   const button=get('action');
   action=null;
@@ -40,21 +45,23 @@ function render(next){
     if(host&&next.players.length>=2){action='start';button.textContent='Rennen starten';}
   }else if(next.phase==='race'){
     get('status').textContent=turn.you?'Du bist dran':turn.name+' ist dran';
-    get('detail').textContent=turn.you?'Würfle und zieh weiter.':'Der Spielstand aktualisiert sich automatisch.';
+    get('detail').textContent=turn.you?'Würfle und zieh weiter.':solo?'Der Computer würfelt gleich.':'Der Spielstand aktualisiert sich automatisch.';
     if(turn.you){action='roll';button.textContent='Würfeln';}
   }else{
-    get('status').textContent=next.players[next.last.seat].name+' gewinnt!';
+    const winner=next.players[next.last.seat];
+    get('status').textContent=solo&&winner.you?'Du gewinnst!':winner.name+' gewinnt!';
     get('detail').textContent='Feld 48 erreicht. Der Kurvenpokal ist vergeben.';
-    if(host){action='again';button.textContent='Neue Runde vorbereiten';}
+    if(host){action='again';button.textContent=solo?'Noch einmal spielen':'Neue Runde vorbereiten';}
   }
   button.hidden=!action;button.disabled=busy;
-  get('copy').hidden=next.phase!=='lobby';
+  get('copy').hidden=solo||next.phase!=='lobby';
+  get('leaveSolo').hidden=!solo;
   if(next.phase!=='lobby')get('share').hidden=true;
   const dice=get('dice');
   dice.hidden=!next.last;
   if(next.last&&next.phase==='race'){
-    const {seat,from,to,effect}=next.last;
-    get('detail').textContent+=' '+next.players[seat].name+' fuhr von Feld '+from+' auf Feld '+to+(effect>0?' über eine Abkürzung.':effect<0?' nach einem Schotterfeld.':'.');
+    const {seat,from,to,effect,surprise}=next.last;
+    get('detail').textContent+=' '+next.players[seat].name+' fuhr von Feld '+from+' auf Feld '+to+(surprise?'. '+surprise:effect>0?' über eine Abkürzung.':effect<0?' nach einem Schotterfeld.':'.');
   }
   if(changed){
     dice.replaceChildren(...(next.last?.dice??[]).map(value=>{
@@ -64,13 +71,55 @@ function render(next){
     get('players').replaceChildren(...next.players.map(p=>{
       const li=document.createElement('li'),dot=document.createElement('i'),name=document.createElement('span'),position=document.createElement('span');
       li.classList.toggle('active',next.phase==='race'&&next.turn===p.seat);
-      dot.style.backgroundColor=colors[p.seat];name.textContent=p.name+(p.you?' (du)':'');
+      dot.style.backgroundColor=colors[p.seat];name.textContent=p.name+(p.bot?' (CPU)':p.you&&p.name!=='Du'?' (du)':'');
       position.textContent=next.phase==='lobby'?(p.seat===0?'Gastgeber':'Bereit'):'Feld '+p.position;
       li.append(dot,name,position);return li;
     }));
     track.update(next.players,move);
   }
 }
+function startSolo(){
+  const name=get('name').value.trim().slice(0,22)||'Du';
+  const players=[
+    {name,seat:0,position:0,you:true},
+    {name:'Mika',seat:1,position:0,bot:true},
+    {name:'Robin',seat:2,position:0,bot:true}
+  ];
+  solo=true;
+  room=null;
+  track.reset();
+  notice('');
+  render({phase:'race',turn:0,players,last:null,version:0});
+  get('action').focus();
+}
+function soloRoll(){
+  const next=structuredClone(room);
+  rollTurn(next);
+  next.version++;
+  busy=true;
+  render(next);
+  const duration=reducedMotion.matches?0:moveDuration(next.last);
+  soloTimer=setTimeout(()=>{
+    busy=false;
+    if(room.phase==='race'&&room.players[room.turn].bot)soloRoll();
+    else{
+      get('action').disabled=false;
+      if(document.activeElement===document.body)get('action').focus();
+    }
+  },duration+350);
+}
+get('solo').onclick=startSolo;
+get('leaveSolo').onclick=()=>{
+  clearTimeout(soloTimer);
+  solo=false;
+  busy=false;
+  room=null;
+  action=null;
+  track.reset();
+  get('race').hidden=true;
+  get('welcome').hidden=false;
+  get('solo').focus();
+};
 get('entry').onsubmit=async event=>{
   event.preventDefault();
   if(busy)return;
@@ -87,6 +136,11 @@ get('entry').onsubmit=async event=>{
 };
 get('action').onclick=async()=>{
   if(!action||busy)return;
+  if(solo){
+    if(action==='again')startSolo();
+    else soloRoll();
+    return;
+  }
   busy=true;get('action').disabled=true;notice('');
   try{render((await request('/api/room/'+code,{action,version:room.version})).room);}
   catch(e){notice(e.message);}
