@@ -1,6 +1,6 @@
 import {markers,finish} from './race.mjs';
 export const colors=['#ec3026','#25bca9','#ffd154','#4484dc','#282133','#fff4dc'];
-export const moveDuration=last=>last.from===last.to?1650:2850+Math.abs(last.landed-last.from)*110;
+export const moveDuration=last=>last.rank?4900:last.from===last.to?1750:2950+Math.abs(last.landed-last.from)*110+(last.event?1200:0);
 const T=window.THREE;
 const V=T.Vector3;
 const path=new T.CatmullRomCurve3([
@@ -74,6 +74,7 @@ function part(group,geo,color,x,y,z,w,h,d){
 }
 function driver(car,color){
   const pilot=new T.Group();
+  car.userData.pilot=pilot;
   pilot.position.set(-.65,1.22,0);car.add(pilot);
   const ball=(...args)=>part(pilot,sphere,...args);
   ball(color,0,.24,0,.28,.37,.31);
@@ -115,7 +116,7 @@ function woodland(scene,random,samples,clock,focus){
   const leaf=new T.IcosahedronGeometry(1,0);
   for(let i=0;i<2350;i++){
     const x=random()*123-61.5,z=random()*59-29.5;
-    if((x>29&&Math.abs(z)<24)||(x< -37&&z>8&&z<27))continue;
+    if((x>29&&Math.abs(z)<24)||(x< -37&&z>8))continue;
     if(samples.some(p=>(p.x-x)**2+(p.z-z)**2<20))continue;
     const h=2.1+random()*4.6;
     add(wood,x,h*.26,z,.045*h,h*.55,'#663f28');
@@ -138,11 +139,12 @@ function woodland(scene,random,samples,clock,focus){
     add(leaf,x,.095,z,.07+random()*.19,.14+random()*.21,paint);
   }
   for(const [geo,items] of batches){
-    const material=new T.MeshLambertMaterial();
+    const material=new T.MeshLambertMaterial({transparent:true});
     material.onBeforeCompile=shader=>{
       shader.uniforms.uTime=clock;
       shader.uniforms.uFocus={value:focus};
-      shader.vertexShader='uniform float uTime; uniform vec3 uFocus;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      shader.fragmentShader='varying float vReveal;\n'+shader.fragmentShader.replace('#include <output_fragment>', '#include <output_fragment>\n gl_FragColor.a *= vReveal;').replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a *= vReveal;');
+      shader.vertexShader='varying float vReveal; uniform float uTime; uniform vec3 uFocus;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         vec3 transformed=position;
         vec3 anchor=instanceMatrix[3].xyz;
         vec3 line=uFocus+vec3(0.,.75,0.)-cameraPosition;
@@ -152,12 +154,11 @@ function woodland(scene,random,samples,clock,focus){
         float gap=length(nearPoint.xz-anchor.xz);
         float top=anchor.y+instanceMatrix[1].y;
         float width=length(instanceMatrix[0].xyz);
-        float lateral=smoothstep(width+1.6,width+3.1,gap);
-        float above=smoothstep(top+1.1,top+2.6,nearPoint.y);
+        float lateral=smoothstep(width+.12,width+.96,gap);
+        float above=smoothstep(top+.06,top+.73,nearPoint.y);
         float reveal=max(lateral,above);
         if(cameraPosition.y>80.)reveal=1.;
-        transformed*=reveal;
-        transformed.y-=(1.-reveal)*(anchor.y+.2)/instanceMatrix[1].y;
+        vReveal=mix(.13,1.,reveal);
         transformed.x+=.025*anchor.y*sin(uTime*1.8+anchor.x*.54+anchor.z*.28);
       `);
     };
@@ -328,9 +329,123 @@ function roadster(color,seat){
   const shade=oval('#382d24',0,.024,0,2.12,.02,1.13);
   shade.material=shade.material.clone();shade.material.transparent=true;shade.material.opacity=.32;
   car.scale.setScalar(.68);
-  car.userData={wheels,seat,animate:driver(car,color)};return car;
+  car.userData={wheels,seat};car.userData.animate=driver(car,color);return car;
 }
-export function attachTrack(canvas){
+function wildlife(scene,x,z,deer){
+  const body=new T.Group(),head=new T.Group();
+  scene.add(body);body.add(head);
+  body.position.set(x,0,z);
+  body.rotation.y=x;
+  const fur=deer?'#aa5725':'#ece0bf';
+  const leg=deer?.89:.28;
+  part(body,sphere,fur,0,leg+.2,0,.62,.35,.32);
+  part(body,sphere,'#fff6dc',-.57,leg+.39,0,.155,.14,.132);
+  head.position.set(.45,leg+.39,0);
+  part(head,sphere,fur,.09,.16,0,.215,.37,.19).rotation.z=-.42;
+  part(head,sphere,fur,.27,.39,0,.31,.23,.22);
+  part(head,sphere,'#281b1a',.57,.36,0,.075,.058,.064);
+  for(const s of [-1,1]){
+    part(head,sphere,fur,.17,deer?.59:.77,.14*s,.078,deer?.14:.29,.069).rotation.x=.32*s;
+    part(head,sphere,'#211d1a',.38,.445,.187*s,.042,.053,.042);
+    for(const a of [-1,1])part(body,tube,fur,a*.36,leg/2,s*.17,.075,leg+.14,.075);
+    if(deer){
+      part(head,tube,'#704125',.04,.78,s*.16,.033,.52,.033).rotation.z=.34;
+      part(head,tube,'#704125',.09,.86,s*.16,.025,.25,.025).rotation.z=-.52;
+      for(let j=0;j<4;j++)part(body,sphere,'#ffecbc',-.36+j*.18,leg+.34,.273*s,.044,.043,.043);
+    }
+  }
+  return time=>{
+    head.rotation.z=deer?-.74+.72*Math.cos(time*1.6+x):.17*Math.sin(time*4);
+    head.rotation.y=.48*Math.sin(time+z);
+    if(!deer)body.position.y=Math.max(0,Math.sin(time*4+x)-.53)*.92;
+  };
+}
+
+function finishArea(scene,cars){
+  const stage=new T.Group();scene.add(stage);
+  const slots=[0,-1,1,-2,2,-3];
+  const standX=rank=>-54+slots[rank-1]*2.67;
+  const height=rank=>[0,1.88,1.44,1.09,.65,.65,.65][rank];
+  part(stage,cube,'#263744',-55,.01,24.7,16,.09,10.6);
+  part(stage,cube,'#a32a29',-55,.074,24.8,15.9,.04,5.3);
+  for(let i=0;i<36;i++)for(let row=0;row<3;row++)
+    part(stage,cube,(i+row)%2?'#fff5ce':'#192637',-62.65+i*.43,2.4+row*.43,19.65,.43,.43,.15);
+  for(let rank=1;rank<=6;rank++){
+    const x=standX(rank),h=height(rank);
+    part(stage,cube,'#253a49',x,h/2,21.5,2.59,h,2.4);
+    part(stage,cube,['','#ffc33d','#dce9ec','#c67a46'][rank]||'#488182',x,h,21.5,2.63,.13,2.45);
+    const label=document.createElement('canvas');label.width=label.height=128;
+    const g=label.getContext('2d');g.fillStyle='#ffefc8';g.font='italic 900 110px sans-serif';g.textAlign='center';g.fillText(rank,64,105);
+    const number=new T.Mesh(new T.PlaneGeometry(.76,Math.min(.86,h)),new T.MeshBasicMaterial({map:new T.CanvasTexture(label),transparent:true}));
+    number.position.set(x,h*.5,22.72);stage.add(number);
+  }
+  const drivers=cars.map(car=>{
+    const model=car.userData.pilot.clone();
+    const figure=new T.Group();figure.add(model);stage.add(figure);
+    model.position.set(0,.52,0);
+    for(const s of [-1,1])part(figure,tube,'#252537',0,.28,s*.14,.12,.58,.12);
+    figure.rotation.y=-Math.PI/2;
+    return figure;
+  });
+  const confetti=[];
+  for(let i=0;i<64;i++){
+    confetti.push(part(stage,cube,colors[i%6],-54+Math.sin(i*12)*7,4,22+Math.cos(i)*2,.103,.19,.04));
+  }
+  return (players,move,t,time,age)=>{
+    drivers.forEach((figure,i)=>{
+      const p=players[i],car=cars[i];
+      const arrived=p?.rank&&p.position===finish;
+      const progress=move?.seat===i?T.MathUtils.clamp((t-.68)/.32,0,1):1;
+      figure.visible=!!arrived&&progress>.96;
+      car.userData.pilot.visible=!figure.visible;
+      if(!arrived)return;
+      const x=standX(p.rank);
+      car.position.lerp(new V(x,.12,25.3),progress);
+      car.rotation.y= -Math.PI+progress*Math.PI*.53;
+      figure.position.set(x,height(p.rank)+.08+Math.abs(Math.sin(time*4+i))*.16,21.5);
+      figure.rotation.z=.09*Math.sin(time*5+i);
+    });
+    confetti.forEach((piece,i)=>{
+      piece.visible=!!move?.rank&&t>.8&&age<moveDuration(move)+3800;
+      piece.position.y=6-((time*1.8+i*.39)%6);
+      piece.rotation.set(time*3+i,time+i,time*5);
+    });
+  };
+}
+
+function fuelStop(scene){
+  const pump=new T.Group();
+  scene.add(pump);
+  part(pump,cube,'#db3d22',0,.66,0,.68,1.32,.56);
+  part(pump,cube,'#ffecbb',0,1.2,0,.75,.66,.63);
+  part(pump,cube,'#123c42',0,1.22,.33,.51,.31,.05);
+  part(pump,sphere,'#ffd749',0,1.82,0,.28,.28,.12);
+  const hose=new T.CatmullRomCurve3([new V(.32,1.3,0),new V(.7,1,0),new V(.66,.27,0),new V(.36,.86,.12)]);
+  pump.add(new T.Mesh(new T.TubeGeometry(hose,26,.046,8,false),new T.MeshPhongMaterial({color:0x20201c})));
+  const p=point(markers[7]-.5),d=path.getTangentAt((markers[7]-.5)/finish);
+  pump.position.copy(p).add(new V(d.z*3.65,0,-d.x*3.65));
+  pump.rotation.y=-Math.atan2(d.z,d.x);
+  return t=>{pump.children[3].rotation.y=t*1.7;};
+}
+
+function breakdown(scene){
+  const smoke=Array.from({length:10},(_,i)=>{
+    const puff=part(scene,sphere,'#c7c8bb',0,0,0,1,1,1);
+    puff.material=new T.MeshLambertMaterial({color:i%2?0x76777c:0xdfdbcb,transparent:true,depthWrite:false});
+    return puff;
+  });
+  return (move,car,t,age)=>{
+    for(const [i,puff] of smoke.entries()){
+      puff.visible=[1,3,5,12].includes(move?.event)&&t>.62&&age<moveDuration(move)+1700;
+      if(!puff.visible)continue;
+      const u=(age/1450+i/10)%1;
+      puff.position.set(.76-u*.44,1+u*2.7,.24*Math.sin(i+age/560)).applyAxisAngle(new V(0,1,0),car.rotation.y).add(car.position);
+      puff.scale.setScalar(.08+u*.36);puff.material.opacity=.82*(1-u);
+    }
+  };
+}
+
+export function attachTrack(canvas,settings){
   const renderer=new T.WebGLRenderer({canvas,antialias:true});
   renderer.outputEncoding=T.sRGBEncoding;
   renderer.setPixelRatio(Math.min(matchMedia('(pointer: coarse)').matches?1.5:2,devicePixelRatio));
@@ -394,6 +509,9 @@ export function attachTrack(canvas){
   arch.material=new T.MeshBasicMaterial({map:flag});
   woodland(scene,random,samples,clock,focus);
   const animals=[[-46,9.85,-1.2],[-39,18.55,1.3],[-24,9.65,-1.5],[1,19,1],[14,11,-1],[34,20,1.3],[-40,-6,2],[5,-10,1.6]].map(args=>fox(scene,...args));
+  for(const [x,z,deer] of [[-43,8,true],[-32,6,false],[-24,4,true],[-8,10,false],[8,6,true],[23,-2,false],[16,-17,true],[-29,-15,false],[-15,-4,true],[27,19,false]]){
+    animals.push(wildlife(scene,x,z,deer));
+  }
   const rollDice=makeDice(scene);
   for(const [x,z] of [[-21,-9],[11,-24],[21,4],[-14,-26]]){
     part(scene,cube,'#f7d399',x,1,z,4,2,2.6);
@@ -429,12 +547,15 @@ export function attachTrack(canvas){
     });
   }
   const cars=colors.map(roadster);scene.add(...cars);
+  const celebrate=finishArea(scene,cars);
+  const showSmoke=breakdown(scene);
+  const pump=fuelStop(scene);
   const indicator=new T.Mesh(new T.RingGeometry(1.49,1.56,56),new T.MeshBasicMaterial({color:0xffda73,transparent:true,opacity:.85}));
   indicator.rotation.x=-Math.PI/2;
   scene.add(indicator);
   scene.traverse(obj=>{if(obj.isMesh&&obj!==board&&!obj.material.transparent)obj.castShadow=true;});
   let players=[],move=null,overview=false,activeSeat=0;
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const reduced={get matches(){return !settings.motion;}};
   const begin=performance.now();
 
   const panel=document.querySelector('.panel');
@@ -462,9 +583,11 @@ export function attachTrack(canvas){
     const available=Math.max(120,bottom-top);
     const centerY=top+available*.5;
     const elapsed=(now-begin)/1000;
+    if(move&&move.start===null)move.start=now;
     const age=move?now-move.start:Infinity;
     clock.value=reduced.matches?0:elapsed;
     for(const animate of animals)animate(clock.value);
+    pump(clock.value);
     const t=move?T.MathUtils.clamp((age-1650)/Math.max(1,moveDuration(move)-1650),0,1):1;
     const seated=players.length?players:[0,1,2].map(seat=>({seat,position:0}));
     cars.forEach((car,i)=>{
@@ -473,7 +596,7 @@ export function attachTrack(canvas){
       let n=seated[i].position;
       const moving=move?.seat===i&&t<1;
       if(moving){
-        const u=t;
+        const u=move.rank?Math.min(1,t/.68):t;
         const split=move.effect?.83:1;
         const f=Math.min(1,u/split);
         n=move.from+(move.landed-move.from)*f*f*(3-2*f);
@@ -482,7 +605,15 @@ export function attachTrack(canvas){
       }
       const station=Math.max(0,n-Math.min(.5,n/2));
       const p=point(station),d=path.getTangentAt(station/finish);
-      const lane=((i%2)-.5)*2.65;
+      let lane=((i%2)-.5)*2.65;
+      let swerve=0;
+      if(moving&&move.passed?.length){
+        const distance=Math.min(...move.passed.map(position=>Math.abs(position-n)));
+        swerve=Math.max(0,1-distance/2.5)*Math.sin(t*Math.PI);
+        lane*=1-1.42*swerve;
+      }
+      if(moving&&[1,2,3,5,6,11,12].includes(move.event))lane+=Math.sign(lane)*.78*Math.max(0,(t-.6)/.4);
+      if(moving&&move.event===7)lane+=(-2.2-lane)*Math.sin(Math.PI*Math.min(1,t/.95))**2;
       const ahead=seated.slice(0,i).filter(other=>other.position===n&&other.seat%2===i%2).length;
       if(n>=1&&ahead){
         p.x-=d.x*ahead*2.95;
@@ -491,12 +622,14 @@ export function attachTrack(canvas){
       p.x-=d.z*lane;p.z+=d.x*lane;
       if(n<1)p.x-=(1-n)*(1.65+Math.floor(i/2)*3.25);
       car.position.copy(p);car.position.y=.022+.014*Math.sin(clock.value*12+i);
-      car.rotation.z=.022*Math.sin(clock.value*6+i);
+      car.rotation.z=.022*Math.sin(clock.value*6+i)+swerve*.13;
       const bend=path.getTangentAt(Math.min(1,(station+1)/finish)).cross(d).y;
       car.userData.animate(clock.value+i,reduced.matches?0:bend*2);
-      car.rotation.y=-Math.atan2(d.z,d.x);
+      car.rotation.y=-Math.atan2(d.z,d.x)+swerve*.31;
     });
+    celebrate(seated,move,t,clock.value,age);
     const selected=cars[move&&age<moveDuration(move)+450?move.seat:activeSeat]||cars[0];
+    showSmoke(move,selected,t,age);
     indicator.visible=players.length>0;
     indicator.position.copy(selected.position);indicator.position.y=.018;
     indicator.scale.setScalar(overview?1.95:1+.05*Math.sin(clock.value*4));
@@ -512,6 +645,11 @@ export function attachTrack(canvas){
       offset.y+=Math.sin(t*Math.PI)*2;
     }
     if(target.x< -46&&target.z<19)offset.set(5,5,10).multiplyScalar(portrait?1.55:1.04);
+    const atPodium=seated[selected.userData.seat]?.position===finish&&selected.position.x< -47&&selected.position.z>20;
+    if(atPodium){
+      target.set(-55,1.2,23);
+      offset.set(.6,6.3,14).multiplyScalar(portrait?1.85:1.26);
+    }
     if(age<1650){
       offset.y+=3;
       target.add(new V(1,0,0).applyAxisAngle(new V(0,1,0),selected.rotation.y));
@@ -534,7 +672,7 @@ export function attachTrack(canvas){
       target.lerp(new V(23,0,-4),1-f);
       destination.lerp(new V(35,68,46),1-f);
     }
-    const ease=reduced.matches||overview||elapsed<.2||eye.distanceTo(destination)>45?1:age<1650?.31:.14;
+    const ease=reduced.matches||overview||elapsed<.2||eye.distanceTo(destination)>45||atPodium&&t===1?1:age<1650?.31:.14;
     eye.sub(focus).lerp(offset,ease);
     focus.lerp(target,ease);
     if(overview||(!view.touched&&!move&&elapsed<4.2&&!reduced.matches)){
@@ -555,6 +693,6 @@ export function attachTrack(canvas){
   return {
     toggle(){dirty=true;overview=!overview;return overview;},
     reset(){dirty=true;activeSeat=0;players=[];move=null;},
-    update(next,last,seat=0){activeSeat=seat;dirty=true;renderer.shadowMap.needsUpdate=true;players=next;if(last)move={...last,start:reduced.matches?-10000:performance.now()};else if(next.every(p=>!p.position))move=null;}
+    update(next,last,seat=0){activeSeat=seat;dirty=true;renderer.shadowMap.needsUpdate=true;players=next;if(last)move={...last,start:reduced.matches?-10000:null};else if(next.every(p=>!p.position))move=null;}
   };
 }

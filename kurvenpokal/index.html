@@ -12,11 +12,14 @@
 <aside class="panel">
 <section id="welcome"><small id="inviteLabel">SOLO ODER ONLINE · 2–6 PERSONEN</small><h2 id="welcomeTitle">Grand Prix</h2><p id="welcomeText"></p>
 <form id="entry"><label for="name">Dein Fahrername</label><input id="name" name="name" maxlength="22" required value="Tom" placeholder="Tom" autocomplete="nickname">
-<button class="primary" id="enter">Lobby erstellen</button></form>
+<input id="title" maxlength="36" placeholder="Lobbyname · optional" aria-label="Lobbyname">
+<button class="primary" id="enter">Lobby öffnen</button></form>
+<div id="bookmarks"></div>
+<label id="modeLabel">Spielmodus<select id="mode"><option value="classic">Klassische Runde</option><option value="quick">Schnelle Runde</option></select></label>
 <button class="outline" type="button" id="solo">Solo gegen Computer spielen</button></section>
 <section id="race" hidden><small id="stage">RENNLOBBY</small><h2 id="status"></h2><p id="detail"></p>
 <div id="dice" class="dice" hidden aria-label="Letzter Wurf"></div>
-<button class="primary" id="action" hidden></button><button class="outline" type="button" id="copy">Einladungslink kopieren</button>
+<div id="raceMode"></div><button class="primary" id="action" hidden></button><button class="outline" type="button" id="copy">Einladungslink kopieren</button>
 
 <input id="share" type="text" readonly aria-label="Einladungslink" hidden>
 <ol id="players" aria-label="Fahrer und Positionen"></ol></section>
@@ -28,6 +31,12 @@
 <div id="options">
 <button class="primary" id="resume">Weiterspielen</button>
 <button class="outline" id="rules">Spielregeln</button>
+<button class="outline" id="shareGame">Spiel teilen</button>
+<button class="outline" id="shareLobby">Lobby teilen</button>
+<button class="outline" id="music">Musik</button>
+<button class="outline" id="effects">Geräusche</button>
+<button class="outline" id="motion">Animationen</button>
+<p id="shareStatus" role="status"></p>
 <button class="outline" id="full">Vollbild</button>
 <button class="outline" id="lobby">Zurück zur Lobby</button>
 <button class="outline" id="home">Zur Startseite</button>
@@ -41,11 +50,11 @@
 </dialog>
 <dialog id="help"><form method="dialog"><button class="quiet close" aria-label="Schließen">×</button></form><h2>So spielt ihr</h2><p>Ziehe auf der Strecke, um die Kamera zu drehen. Mit zwei Fingern oder dem Mausrad zoomst du. Tippe auf die Karte für die Draufsicht. Der goldene Ring markiert das Auto im Fokus.</p>
 <p>Im Solomodus spielst du gegen zwei Computerfahrer. Du kannst direkt starten.</p>
-<p>Eröffne eine Lobby für 2 bis 6 Personen. Sobald alle da sind, startet die Person, die eingeladen hat, das Rennen.</p>
+<p>Gib denselben Lobbynamen ein wie deine Familie oder nutze den Einladungslink. Wer den Namen kennt, kann in die offene Lobby. Ab zwei Personen kann jeder das Rennen im gewählten Modus starten.</p>
 <p>Der höchste Startwurf mit drei Würfeln beginnt. Bei Gleichstand gibt es ein Stechen. Sammle zwei Sechsen, auch über mehrere Züge. Ab deinem nächsten Zug fährst du.</p>
-<p>Eine 1 bringt 100 m, eine 5 bringt 50 m. Lege Treffer beiseite und würfle mit dem Rest weiter. Sind alle verbraucht, nimm wieder drei. Erst ein Wurf ohne Punkte bewegt das Auto. Ein Feld entspricht 50 m.</p>
+<p>Eine 1 bringt 100 m, eine 5 bringt 50 m. Klassisch endet der Zug bei einem einzelnen Treffer aus drei Würfeln. Bei zwei Treffern würfelst du den übrigen Würfel. Trifft er auch, geht es wieder mit drei weiter. In der schnellen Runde reicht jeder Treffer zum Weiterwürfeln mit dem Rest. Sind alle Treffer, nimm wieder drei. Ohne Treffer fährst du die gesammelte Strecke. Ein Feld entspricht 50 m.</p>
 <p>Drei gleiche in einem Wurf bringen bei Einsen 500 m, bei Fünfen 400 m, sonst 300 m. Danach geht es mit allen drei Würfeln weiter.</p>
 <p>Die roten Nummern gelten beim Landen. 1 · Eine Pause. 2 · Zwei Pausen. 3 · Fünf Marken zahlen. 4 · Vor bis 3.000 m. 5 · Bis zum Einholen warten, als Letzter einmal pausieren. 6 · Eine Pause und fünf Marken zahlen.</p>
 <p>7 · Zum nächsten Wagen vor oder als Spitzenreiter erneut würfeln. 8 · Tierische Überraschung. 9 · Zurück zu Nr. 8. 10 · Zum nächsten Wagen zurück oder fünf Marken zahlen. 11 · Zwei Pausen. 12 · Auf alle warten und zuletzt ins Ziel fahren.</p>
-<p>Nach 160 Feldern endet die Strecke. Die Platzierung zählt beim Überqueren der Ziellinie. Alle fahren zu Ende.</p></dialog>
+<p>Nach 160 Feldern endet die Strecke. Die Platzierung zählt beim Überqueren der Ziellinie. Sobald nur noch ein Auto übrig ist, erhält es automatisch den letzten Platz.</p></dialog>
 <script src="/three.min.js"></script><script type="module" src="/client.js"></script></body></html>

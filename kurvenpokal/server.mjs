@@ -12,7 +12,7 @@ const store = {
   },
   create(code,state) {
     state.version=0;
-    db.prepare('INSERT INTO rooms VALUES (?,0,?)').run(code,JSON.stringify(state));
+    db.prepare('INSERT OR IGNORE INTO rooms VALUES (?,0,?)').run(code,JSON.stringify(state));
   },
   update(code,version,state) {
     return db.prepare('UPDATE rooms SET version=version+1,state=? WHERE code=? AND version=?')

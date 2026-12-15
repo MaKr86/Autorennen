@@ -130,3 +130,23 @@ header{padding-top:env(safe-area-inset-top)}
 .overview .legend{display:none}
 #back3d{min-height:44px;margin-left:auto;margin-right:8px;font-size:14px}
 @media(max-width:440px){.overview .brand{display:none}}
+#entry{display:grid;grid-template-columns:1fr}
+#entry input,#entry button{margin-bottom:6px}
+#modeLabel{display:flex;align-items:center;justify-content:space-between;font-size:14px;gap:6px;margin:6px 0 10px}
+#mode{font:inherit;color:#ffe1a0;background:#11201b;min-height:42px;border:1px solid #597368;border-radius:8px;max-width:68%}
+#bookmarks{display:flex;gap:6px;overflow-x:auto}
+#bookmarks button{flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:42px}
+#menu{overscroll-behavior:contain}
+#menu button{margin-bottom:5px}
+#raceMode{order:-2}
+#shareStatus:empty{display:none}
+@media(max-width:740px),(max-height:530px){
+#entry{grid-template-columns:1fr 1fr}
+#entry button{grid-column:span 2}
+.panel:has(#welcome:not([hidden])){max-height:53dvh}
+#entry input,#entry button{margin:0}
+#inviteLabel{display:none}
+#title:only-child{width:100%}
+#entry:has(#title[hidden]) #name{grid-column:span 2}
+}
+@media(orientation:landscape) and (max-height:530px){.panel:has(#welcome:not([hidden])){max-height:calc(100dvh - 60px)}}

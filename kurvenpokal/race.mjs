@@ -89,7 +89,8 @@ export function rollTurn(room,random=die){
     const hits=dice.filter(n=>n===1||n===5);
     const points=triple?({1:10,5:8}[dice[0]]??6):hits.reduce((sum,n)=>sum+(n===1?2:1),0);
     room.pending+=points;
-    if(points){
+    const keepRolling=room.mode!=='classic'||triple||hits.length>=2||dice.length===1;
+    if(points&&keepRolling){
       again=true;
       room.count=triple?3:dice.length-hits.length||3;
       log.push((triple?'Drilling! ':'')+'+'+points*50+' m · gesammelt '+room.pending*50+' m.');
@@ -105,7 +106,7 @@ export function rollTurn(room,random=die){
       if(landed===finish){
         p.rank=1+others.filter(q=>q.rank).length;
         log.push('Ziel! Platz '+p.rank+'.');
-        if(others.every(q=>q.rank))room.phase='finished';
+        finishIfDecided(room);
       }else if(landed!==from){
         log.push((landed-from)*50+' m gefahren.');
         again=land(room,p,log,random);
@@ -119,7 +120,16 @@ export function rollTurn(room,random=die){
     }
   }
   if(!again&&room.phase==='race')nextTurn(room,log);
-  room.last={seat,dice,from,landed,to:p.position,effect:p.position-landed,message:log.join(' ')};
+  const passed=room.players.filter(q=>q!==p&&!q.rank&&q.position>from&&q.position<p.position).map(q=>q.position);
+  const event=from===landed?0:Math.max(0,markers.indexOf(landed));
+  room.last={seat,dice,from,landed,to:p.position,effect:p.position-landed,message:log.join(' '),event,passed,rank:p.rank};
+}
+
+function finishIfDecided(room){
+  const remaining=room.players.filter(p=>!p.rank);
+  if(remaining.length>1)return;
+  if(remaining.length)remaining[0].rank=room.players.length;
+  room.phase='finished';
 }
 
 export function returnToLobby(room){
@@ -130,7 +140,7 @@ export function returnToLobby(room){
   room.order=[];
   room.pending=0;
   room.count=3;
-  room.players=room.players.map(({id,name})=>({id,name,position:0}));
+  room.players=room.players.map(({id,name})=>({id,name,position:0,seen:Date.now()}));
 }
 
 export function leaveRoom(room,seat){
@@ -142,6 +152,10 @@ export function leaveRoom(room,seat){
   }
   room.order=[];
   room.last=null;
+  const ranked=room.players.filter(p=>p.rank).sort((a,b)=>a.rank-b.rank);
+  ranked.forEach((p,i)=>{p.rank=i+1;});
+  finishIfDecided(room);
+  if(room.phase==='finished'){room.turn=0;return;}
   release(room);
   if(seat<room.turn)room.turn--;
   if(wasDriving){
@@ -153,4 +167,10 @@ export function leaveRoom(room,seat){
     }
     nextTurn(room,[]);
   }
+}
+
+export async function roomKey(title){
+  const normalized=title.trim().normalize('NFKC').toLowerCase().replace(/\s+/g,' ');
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('Kurvenpokal/'+normalized));
+  return Array.from(new Uint8Array(digest,0,8),n=>n.toString(16).padStart(2,'0')).join('');
 }
