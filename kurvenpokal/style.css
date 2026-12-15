@@ -178,3 +178,9 @@ html:fullscreen .shell,html:fullscreen .layout,html:fullscreen .scene{height:100
 #near,#far{width:auto}
 }
 .overview .legend{display:none}
+@media(max-width:740px) and (orientation:portrait){
+  #orbit{grid-column:span 2}
+  .legend:has(#orbit:not([hidden])){grid-template-columns:repeat(2,62px)}
+  .legend:has(#orbit:not([hidden])) #explore,.legend:has(#orbit:not([hidden])) #orbit{grid-column:span 1;grid-row:2}
+  .legend:has(#orbit:not([hidden])) button{width:100%}
+}

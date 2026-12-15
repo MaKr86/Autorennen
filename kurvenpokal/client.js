@@ -14,7 +14,8 @@ function save(key,value){
   try{localStorage.setItem('gp:'+key,JSON.stringify(value));}catch{}
 }
 const settings={motion:saved('motion',true)};
-let audio,output,beat=0;
+let audio,output,musicBus,bar=0,nextBar=0;
+let musicEnabled=saved('backgroundMusic',true);
 function note(freq,end,duration,volume,type='sine',delay=0){
   if(!audio||audio.state!=='running')return;
   const start=audio.currentTime+delay;
@@ -44,14 +45,39 @@ function impact(delay,duration,frequency){
   noise.connect(filter).connect(gain).connect(output);
   noise.start(start);
 }
-function sound(move){
-
-  for(let i=0;i<move.dice.length;i++){
-    for(const t of [.34,.68,1]){
-      note(720+i*170,110,.087,.13,'triangle',t+i*.074);
-      impact(t+i*.074,.061,1500+i*120);
+// A hard plastic edge, short board resonance and secondary corner contacts.
+function diceRoll(count){
+  if(audio?.state!=='running')return;
+  const rate=audio.sampleRate;
+  const buffer=audio.createBuffer(2,Math.ceil(rate*1.38),rate);
+  function click(time,power,pitch,pan){
+    const first=Math.floor(time*rate);
+    const left=buffer.getChannelData(0),right=buffer.getChannelData(1);
+    const modes=[[219,34,.21],[453,54,.17],[1250,92,.18],[2630,169,.29],[4380,240,.16]];
+    for(let i=0;i<rate*.09;i++){
+      const t=i/rate;
+      let v=(Math.random()*2-1)*Math.exp(-520*t)*.46;
+      for(const [hz,decay,gain] of modes){
+        v+=gain*Math.sin(2*Math.PI*hz*(hz<500?1:pitch)*t)*Math.exp(-t*decay);
+      }
+      left[first+i]+=v*power*(1-pan);
+      right[first+i]+=v*power*(1+pan);
     }
   }
+  for(let i=0;i<count;i++){
+    const pan=(i-(count-1)/2)*.24;
+    for(const [offset,strength] of [[.343,.51],[.686,.33],[1.03,.22],[1.083,.095],[1.115,.05]]){
+      const time=offset+i*.075+Math.random()*.011;
+      const pitch=.88+Math.random()*.26;
+      click(time,strength,pitch,pan);
+      click(time+.006+Math.random()*.018,strength*.46,pitch*1.08,pan);
+    }
+  }
+  const roll=audio.createBufferSource();
+  roll.buffer=buffer;roll.connect(output);roll.start();
+}
+function sound(move){
+  diceRoll(move.dice.length);
   if(move.from!==move.to){
     note(69,174,1.3,.047,'sawtooth',1.64);
     impact(1.75,.48,1400);
@@ -70,6 +96,10 @@ function unlock(){
     limiter.ratio.value=5;
     output=audio.createGain();
     output.gain.value=1.35;
+    musicBus=audio.createGain();
+    musicBus.gain.value=musicEnabled ? .18 : 0;
+    musicBus.connect(output);
+    nextBar=0;
     output.connect(limiter).connect(audio.destination);
     if(navigator.audioSession){
       try{navigator.audioSession.type='playback';}catch{}
@@ -83,19 +113,51 @@ for(const event of ['pointerdown','pointerup','touchend','click','keydown']){
 document.addEventListener('visibilitychange',()=>{
   if(audio&&!document.hidden)unlock();
 });
-const tune=[76,79,81,0,79,76,72,0,74,77,79,0,77,74,71,0,72,76,79,84,83,81,79,0,77,76,74,71,72,0,67,0];
-setInterval(()=>{
-  if(!audio||audio.state!=='running'||document.hidden)return;
-  const midi=tune[beat%tune.length];
+// Soft electric piano with a short overtone and a longer fundamental.
+function keyTone(midi,time,duration,level){
   const hz=440*2**((midi-69)/12);
-  if(midi)note(hz,hz,.29,.095,'triangle');
-  if(beat%2===0){
-    const bass=[130.81,98,146.83,98,130.81,110,98,130.81][Math.floor(beat/4)%8];
-    note(bass,bass,.32,.125);
-    note(bass*2,bass*2,.23,.052,'triangle');
+  for(const [ratio,volume,length] of [[1,level,duration],[2.003,level*.18,duration*.38]]){
+    const osc=audio.createOscillator(),env=audio.createGain();
+    osc.frequency.value=hz*ratio;
+    env.gain.setValueAtTime(0,time);
+    env.gain.linearRampToValueAtTime(volume,time+.045);
+    env.gain.exponentialRampToValueAtTime(.00001,time+length);
+    osc.connect(env).connect(musicBus);
+    osc.start(time);osc.stop(time+length);
   }
-  beat++;
-},238);
+}
+const chords=[
+  [41,52,57,60,67],[43,53,57,62,69],[40,50,55,59,67],[45,55,60,64,72],
+  [38,53,57,60,65],[43,53,59,62,69],[36,52,55,59,64],[36,52,57,62,67],
+  [45,52,55,60,71],[40,50,55,59,67],[41,52,57,60,69],[36,52,55,62,67],
+  [38,53,57,60,64],[43,53,57,62,65],[40,52,55,59,67],[45,52,55,60,64]
+];
+const phrases=[[0,2,3],[],[3,1],[2,1,0],[1],[],[3,2],[0],[2,3],[1,0],[],[3,1,2],[2,0],[1],[],[0,2]];
+setInterval(()=>{
+  if(audio?.state!=='running'||!musicEnabled||document.hidden||audio.currentTime+.18<nextBar)return;
+  const at=Math.max(audio.currentTime+.025,nextBar);
+  const chord=chords[bar%16],beat=.76;
+  keyTone(chord[0],at,2.7,.065);
+  for(let j=1;j<=3;j++)keyTone(chord[j],at+.05*j,3.35,.032);
+  const phrase=phrases[(bar+Math.floor(bar/16)*5)%16];
+  phrase.forEach((degree,i)=>{
+    const start=[.65,1.9,2.65][i]+(bar%3===0?.37:0);
+    keyTone(chord[degree+1]+(degree<2?12:0),at+start*beat,1.85,.039);
+  });
+  nextBar=at+beat*4;
+  bar++;
+},100);
+function showMusic(){
+  get('music').textContent='Musik · '+(musicEnabled?'An':'Aus');
+  get('music').setAttribute('aria-pressed',String(musicEnabled));
+}
+get('music').onclick=()=>{
+  musicEnabled=!musicEnabled;
+  save('backgroundMusic',musicEnabled);
+  if(musicBus)musicBus.gain.setTargetAtTime(musicEnabled ? .18 : 0,audio.currentTime,.025);
+  showMusic();
+};
+showMusic();
 function showMotion(){
   get('motion').textContent='Animationen · '+(settings.motion?'An':'Aus');
   get('motion').setAttribute('aria-pressed',String(settings.motion));
@@ -174,6 +236,7 @@ function render(next){
   clearTimeout(unlockTimer);
   const move=room?next.last:null;
   const winner=next.players.findIndex(p=>p.rank===1);
+  settings.racing=next.phase==='race';
   const focus=next.phase==='finished'&&winner>=0?winner:next.turn;
   if(move)sound(move);
   if(move&&settings.motion){
@@ -313,16 +376,29 @@ function explainScreen(){
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
   get('screenInfo').textContent=ios?
     'Öffne das Spiel in Safari. Wähle „Teilen“ und „Zum Home-Bildschirm“. Aktiviere „Als Web-App öffnen“, falls angeboten, und starte das Spiel über das neue Symbol.':
-    'Der Browser hat die Vollbildansicht blockiert. Öffne den Spiellink direkt in einem eigenen Tab und drücke erneut auf Vollbild.';
+    'Öffne den Spiellink direkt in Chrome. Wähle im Browsermenü „Zum Startbildschirm hinzufügen“ und dann „Installieren“, falls angeboten. Am Computer kannst du auch F11 drücken.';
   if(!get('screenHelp').open)get('screenHelp').showModal();
+}
+function showInstallHint(){
+  if(!saved('seenInstallHint',false)){
+    save('seenInstallHint',true);
+    explainScreen();
+  }
 }
 async function enterScreen(manual=false){
   if(isFull()||standalone)return;
   try{
-    if(root.requestFullscreen)await root.requestFullscreen({navigationUI:'hide'});
+    if(root.requestFullscreen){
+      try{await root.requestFullscreen({navigationUI:'hide'});}
+      catch(error){
+        if(!navigator.userActivation?.isActive)throw error;
+        await root.requestFullscreen();
+      }
+    }
     else if(root.webkitRequestFullscreen)await root.webkitRequestFullscreen();
     else if(manual)explainScreen();
-  }catch{if(manual)explainScreen();}
+    else showInstallHint();
+  }catch{if(manual)explainScreen();else showInstallHint();}
   updateScreen();
 }
 get('solo').onclick=()=>{if(!busy){enterScreen();startSolo();}};
@@ -411,6 +487,7 @@ get('entry').onsubmit=async event=>{
 };
 get('action').onclick=async()=>{
   if(!action||busy||animating)return;
+  if(action==='start'||action==='again')enterScreen();
   if(solo){
     if(action==='again')startSolo();
     else soloRoll();

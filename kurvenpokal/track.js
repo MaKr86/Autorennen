@@ -10,10 +10,29 @@ path.arcLengthDivisions=1200;
 const point=n=>path.getPointAt(Math.min(1,Math.max(0,n/finish)));
 const smooth=(x,a,b)=>T.MathUtils.smoothstep(x,a,b);
 const routeSamples=path.getSpacedPoints(1040);
-function hill(x,z){
+const stream=new T.CatmullRomCurve3([[59,-29],[55,-19],[46,-14],[40,-10],[36,-4],[37,3],[43,7],[49,8],[54,15],[61,21]].map(([x,z])=>new V(x,0,z)));
+const streamWidth=t=>1.86+Math.sin(Math.PI*t)**2*2.5+.25*Math.sin(t*37);
+// Signed distance to the water's edge on the same grid as the terrain.
+const shore=new Float32Array(513*257).fill(20);
+for(let i=0;i<=360;i++){
+  const t=i/360,p=stream.getPointAt(t),r=streamWidth(t);
+  const cx=(p.x+64)*4,cz=(p.z+32)*4;
+  for(let j=Math.max(0,Math.floor(cz-32));j<=Math.min(256,cz+32);j++){
+    for(let k=Math.floor(cx-32);k<=Math.min(512,cx+32);k++){
+      const index=j*513+k;
+      shore[index]=Math.min(shore[index],Math.hypot(k-cx,j-cz)/4-r);
+    }
+  }
+}
+function shoreline(x,z){
+  return shore[Math.round((z+32)*4)*513+Math.round((x+64)*4)]??20;
+}
+const crossing=point(59);
+function hill(x,z,lower=true){
   const edge=smooth(63-Math.abs(x),0,6)*smooth(31-Math.abs(z),0,5);
   const relief=.85+.48*Math.sin(x*.16+z*.13)+.29*Math.cos(z*.32-x*.11);
-  return relief*edge*(1-smooth(x,20,31))*(1-smooth(-x,26,38)*smooth(z,1,9));
+  const cut=.84*(1-smooth(Math.hypot(x-crossing.x,z-crossing.z),3,9));
+  return relief*edge*(1-smooth(x,20,31))*(1-smooth(-x,26,38)*smooth(z,1,9))-(lower?cut:0);
 }
 const banks=new Float32Array(513*257).fill(100);
 for(let i=0;i<routeSamples.length;i++){
@@ -32,13 +51,19 @@ function ground(x,z){
   const distance=Math.sqrt(banks[Math.round((z+32)*4)*513+Math.round((x+64)*4)]??100);
   const border=smooth(distance,3.05,5.7);
   const grade=hill(x,z);
-  return grade+border*grade*(.63+.32*Math.sin(x*.9+z*.54));
+  const land=grade+border*Math.max(.2,grade)*(.63+.32*Math.sin(x*.9+z*.54));
+  const bank=smooth(shoreline(x,z),-.85,1.35);
+  return -1.24+(land+1.24)*bank;
 }
+const crossings=[[26,32,28,30.9],[32,39,34,37],[113,120,115,117.6],[122,131,124.4,128.6]];
 function bridge(n){
+  for(const [a,b,left,right] of crossings){
+    if(n>=a&&n<=b)return 1.17*smooth(n,a,left)*(1-smooth(n,right,b));
+  }
   return 3.72*smooth(n,63.7,68.1)*(1-smooth(n,70.6,76.1));
 }
 function deck(n,x,z){
-  return .068+hill(x,z)+bridge(n);
+  return .068+hill(x,z,n<64||n>76)+bridge(n);
 }
 function landscape(){
   const geometry=new T.PlaneGeometry(128,64,512,256);
@@ -111,58 +136,87 @@ function makeRoad(scene){
   geo.setIndex(indices);geo.computeVertexNormals();
   const road=new T.Mesh(geo,new T.MeshLambertMaterial({map:pavement(),side:T.DoubleSide}));
   road.receiveShadow=true;scene.add(road);
-  const viaduct=new T.Group();scene.add(viaduct);
-  function beam(a,b,width,height,color){
-    const mid=a.clone().lerp(b,.5);
-    const mesh=part(viaduct,cube,color,mid.x,mid.y,mid.z,width,height,a.distanceTo(b)+.035);
-    mesh.lookAt(b);
-  }
-  // The underside follows the same camber as the road, including the inside of the bend.
-  const structure=[],faces=[];
-  for(let i=0;i<=144;i++){
-    const n=64+i/12;
-    const profile=[[-3,-.012],[-3,-.42],[-2,-.42],[-1,-.42],[0,-.42],[1,-.42],[2,-.42],[3,-.42],[3,-.012]];
-    for(let j=0;j<profile.length;j++){
-      const p=roadPoint(n,...profile[j]),a=structure.length/3;
-      structure.push(p.x,p.y,p.z);
-      if(i&&j)faces.push(a-10,a-9,a,a-10,a,a-1);
+  for(const [a,b] of crossings)span(a,b,true);
+  span(64,76,false);
+  function span(start,end,overWater){
+    const viaduct=new T.Group();scene.add(viaduct);
+    function beam(a,b,width,height,color){
+      const mid=a.clone().lerp(b,.5);
+      const mesh=part(viaduct,cube,color,mid.x,mid.y,mid.z,width,height,a.distanceTo(b)+.035);
+      mesh.lookAt(b);
     }
-  }
-  const baseGeo=new T.BufferGeometry();
-  baseGeo.setAttribute('position',new T.Float32BufferAttribute(structure,3));
-  baseGeo.setIndex(faces);baseGeo.computeVertexNormals();
-  viaduct.add(new T.Mesh(baseGeo,new T.MeshLambertMaterial({color:0x70685d,side:T.DoubleSide})));
-  for(let i=0;i<48;i++){
-    const n=64+i/4;
-    for(const side of [-1,1]){
-      const x=side*2.97;
-      const a=roadPoint(n,x),b=roadPoint(n+.25,x);
-      beam(a,b,.17,.27,'#f3d9a8');
-      if(n<65||n>75)continue;
-      for(const lift of [.41,.75])beam(roadPoint(n,x,lift),roadPoint(n+.25,x,lift),.092,.075,'#9b3422');
-      if(i%2===0)part(viaduct,cube,'#713327',a.x,a.y+.4,a.z,.13,.86,.13);
+    // The underside follows the same camber as the road, including the inside of the bend.
+    const structure=[],faces=[];
+    for(let i=0;i<=(end-start)*12;i++){
+      const n=start+i/12;
+      const profile=[[-3,-.012],[-3,-.42],[-2,-.42],[-1,-.42],[0,-.42],[1,-.42],[2,-.42],[3,-.42],[3,-.012]];
+      for(let j=0;j<profile.length;j++){
+        const p=roadPoint(n,...profile[j]),a=structure.length/3;
+        structure.push(p.x,p.y,p.z);
+        if(i&&j)faces.push(a-10,a-9,a,a-10,a,a-1);
+      }
     }
-  }
-  for(const n of [66,67.3,71.4,73.2]){
-    for(const side of [-1,1]){
-      const p=roadPoint(n,side*2.23,-.34),base=ground(p.x,p.z);
-      if(p.y<=base)continue;
-      part(viaduct,tube,'#b09a80',p.x,(p.y+base)/2,p.z,.37,p.y-base,.37);
-      part(viaduct,tube,'#d7c7ab',p.x,p.y-.15,p.z,.54,.27,.54);
+    const baseGeo=new T.BufferGeometry();
+    baseGeo.setAttribute('position',new T.Float32BufferAttribute(structure,3));
+    baseGeo.setIndex(faces);baseGeo.computeVertexNormals();
+    viaduct.add(new T.Mesh(baseGeo,new T.MeshLambertMaterial({color:0x70685d,side:T.DoubleSide})));
+    for(let i=0;i<(end-start)*4;i++){
+      const n=start+i/4;
+      for(const side of [-1,1]){
+        const x=side*2.97;
+        const a=roadPoint(n,x),b=roadPoint(n+.25,x);
+        beam(a,b,.17,.27,'#f3d9a8');
+        if(n<start+.5||n>end-.5)continue;
+        for(const lift of [.41,.75])beam(roadPoint(n,x,lift),roadPoint(n+.25,x,lift),.092,.075,overWater?'#216371':'#9b3422');
+        if(i%2===0)part(viaduct,cube,overWater?'#234857':'#713327',a.x,a.y+.4,a.z,.13,.86,.13);
+      }
+    }
+    const piers=overWater?[start+1.4,(start+end)/2,end-1.4]:[66,67.3,71.4,73.2];
+    for(const n of piers){
+      for(const side of [-1,1]){
+        const p=roadPoint(n,side*2.23,-.34),base=ground(p.x,p.z);
+        if(p.y<=base)continue;
+        part(viaduct,tube,'#b09a80',p.x,(p.y+base)/2,p.z,.37,p.y-base,.37);
+        part(viaduct,tube,'#d7c7ab',p.x,p.y-.15,p.z,.54,.27,.54);
+      }
+    }
+    // Batch repeated railing sections and piers to keep draw calls low on phones.
+    const groups=new Map();
+    for(const mesh of viaduct.children){
+      if(mesh.geometry!==cube&&mesh.geometry!==tube)continue;
+      mesh.updateMatrix();
+      if(!groups.has(mesh.material))groups.set(mesh.material,[]);
+      groups.get(mesh.material).push(mesh);
+    }
+    for(const [mat,parts] of groups){
+      const batch=new T.InstancedMesh(parts[0].geometry,mat,parts.length);
+      parts.forEach((mesh,i)=>{batch.setMatrixAt(i,mesh.matrix);viaduct.remove(mesh);});
+      viaduct.add(batch);
     }
   }
 }
 function river(scene,clock){
-  const stream=new T.CatmullRomCurve3([[59,-29],[55,-19],[46,-14],[40,-10],[36,-4],[37,3],[43,7],[49,8],[54,15],[61,21]].map(([x,z])=>new V(x,0,z)));
   const positions=[],indices=[],uv=[];
   for(let j=0;j<=180;j++){
     const t=j/180,p=stream.getPointAt(t),d=stream.getTangentAt(t);
-    const width=1.86+Math.sin(Math.PI*t)**2*2.5+.25*Math.sin(t*37);
+    const width=streamWidth(t);
     for(let k=0;k<=16;k++){
       const u=k/8-1,a=positions.length/3;
-      positions.push(p.x-d.z*width*u,.027,p.z+d.x*width*u);
+      positions.push(p.x-d.z*width*u,-.81,p.z+d.x*width*u);
       uv.push(u,t*62);
       if(k&&j)indices.push(a-18,a-17,a,a-18,a,a-1);
+    }
+  }
+  // Round off the source and outlet to match the channel excavated in the land.
+  for(const end of [0,1]){
+    const center=180*end*17+8,p=stream.getPointAt(end),d=stream.getTangentAt(end);
+    const r=streamWidth(end);
+    for(let i=0;i<=24;i++){
+      const angle=Math.PI*i/24,u=Math.cos(angle),v=Math.sin(angle)*(2*end-1);
+      const idx=positions.length/3;
+      positions.push(p.x+r*(v*d.x-u*d.z),-.81,p.z+r*(u*d.x+v*d.z));
+      uv.push(u,end*62+v*r);
+      if(i)indices.push(center,idx-1,idx);
     }
   }
   const geo=new T.BufferGeometry();
@@ -194,6 +248,18 @@ function river(scene,clock){
       }`
   });
   scene.add(new T.Mesh(geo,water));
+  const stones=new T.InstancedMesh(new T.DodecahedronGeometry(1),new T.MeshLambertMaterial(),160);
+  const pebble=new T.Object3D();
+  for(let i=0;i<160;i++){
+    const t=(i+.5)/160,p=stream.getPointAt(t),d=stream.getTangentAt(t);
+    const side=(i%2?1:-1)*(streamWidth(t)+.18+.45*Math.sin(i*9.2));
+    const x=p.x-d.z*side,z=p.z+d.x*side,r=.14+.26*Math.cos(i*13)**2;
+    pebble.position.set(x,ground(x,z),z);
+    pebble.rotation.y=i;pebble.scale.set(r*1.35,r*.82,r);
+    pebble.updateMatrix();stones.setMatrixAt(i,pebble.matrix);
+    stones.setColorAt(i,new T.Color(i%3?'#ac9f86':'#d7c6a5').convertSRGBToLinear());
+  }
+  scene.add(stones);
 }
 
 function boardTexture(){
@@ -203,11 +269,13 @@ function boardTexture(){
   g.scale(32,32);g.translate(64,32);
   g.fillStyle='#122723';g.fillRect(-64,-32,128,64);
   const turf=g.createLinearGradient(-64,-32,64,32);
-  turf.addColorStop(0,'#506b36');turf.addColorStop(.4,'#254736');turf.addColorStop(1,'#659050');
+  turf.addColorStop(0,'#a7c959');turf.addColorStop(.4,'#75ac51');turf.addColorStop(1,'#b4d565');
   g.fillStyle=turf;g.fillRect(-64,-32,128,64);
-  for(let i=0;i<32;i++){
-    g.fillStyle=i%2?'#ffffff08':'#00000008';
-    g.fillRect(i*4-64,-32,4,64);
+  for(let i=0;i<320;i++){
+    g.fillStyle=i%2?'#fffbb413':'#2144200c';
+    g.beginPath();
+    g.ellipse(62*Math.sin(i*39),31*Math.cos(i*13),2+i%8,1+i%4,i,0,Math.PI*2);
+    g.fill();
   }
   g.fillStyle='#41474c';g.fillRect(-60,11.1,13,6);
   for(let i=0;i<3;i++)for(let j=0;j<2;j++){
@@ -268,7 +336,7 @@ function driver(car,color){
     scarf.rotation.z=.13*Math.sin(time*7);
   };
 }
-function woodland(scene,random,samples,clock,focus){
+function woodland(scene,random,samples,clock,targets,fade,sites){
   const batches=new Map(),dummy=new T.Object3D();
   function add(shape,x,y,z,width,height,paint){
     if(!batches.has(shape))batches.set(shape,[]);
@@ -288,7 +356,8 @@ function woodland(scene,random,samples,clock,focus){
   const leaf=new T.IcosahedronGeometry(1,1);
   for(let i=0;i<2350;i++){
     const x=random()*123-61.5,z=random()*59-29.5;
-    if((x>29&&Math.abs(z)<24)||(x< -37&&z>8))continue;
+    if(shoreline(x,z)<1.5||x< -37&&z>8)continue;
+    if(sites.some(([cx,cz,r])=>(cx-x)**2+(cz-z)**2<r*r))continue;
     if(samples.some(p=>(p.x-x)**2+(p.z-z)**2<20))continue;
     const h=2.1+random()*4.6;
     add(wood,x,h*.26,z,.045*h,h*.55,'#663f28');
@@ -318,22 +387,25 @@ function woodland(scene,random,samples,clock,focus){
     const material=new T.MeshLambertMaterial({transparent:true});
     material.onBeforeCompile=shader=>{
       shader.uniforms.uTime=clock;
-      shader.uniforms.uFocus={value:focus};
+      shader.uniforms.uTargets={value:targets};
+      shader.uniforms.uFade=fade;
       shader.fragmentShader='varying float vReveal;\n'+shader.fragmentShader.replace('#include <output_fragment>', '#include <output_fragment>\n gl_FragColor.a *= vReveal;').replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a *= vReveal;');
-      shader.vertexShader='varying float vReveal; uniform float uTime; uniform vec3 uFocus;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      shader.vertexShader='varying float vReveal; uniform float uTime; uniform vec3 uTargets[4]; uniform float uFade;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         vec3 transformed=position;
         vec3 anchor=instanceMatrix[3].xyz;
-        vec3 line=uFocus+vec3(0.,.75,0.)-cameraPosition;
-        vec2 ground=line.xz;
-        float along=clamp(dot(anchor.xz-cameraPosition.xz,ground)/max(.001,dot(ground,ground)),0.,1.);
-        vec3 nearPoint=cameraPosition+along*line;
-        float gap=length(nearPoint.xz-anchor.xz);
-        float top=anchor.y+instanceMatrix[1].y;
-        float width=length(instanceMatrix[0].xyz);
-        float lateral=smoothstep(width+.12,width+.96,gap);
-        float above=smoothstep(top+.06,top+.73,nearPoint.y);
-        float reveal=max(lateral,above);
-        if(cameraPosition.y>80.)reveal=1.;
+        float reveal=1.;
+        for(int i=0;i<4;i++){
+          if(float(i)>=uFade)break;
+          vec3 line=uTargets[i]-cameraPosition;
+          float along=dot(anchor-cameraPosition,line)/max(.001,dot(line,line));
+          if(along<=0.||along>=1.)continue;
+          vec3 delta=cameraPosition+along*line-anchor;
+          float width=length(instanceMatrix[0].xyz);
+          float height=instanceMatrix[1].y;
+          float lateral=smoothstep(width+.12,width+.72,length(delta.xz));
+          float vertical=smoothstep(height*.65,height+.3,abs(delta.y));
+          reveal=min(reveal,max(lateral,vertical));
+        }
         vReveal=mix(.13,1.,reveal);
         float gust=sin(uTime*1.23+anchor.x*.31+anchor.z*.27)+.35*sin(uTime*2.7+anchor.z*.6);
         float flex=max(0.,anchor.y+position.y*instanceMatrix[1].y);
@@ -414,6 +486,7 @@ function makeDice(scene){
       const rollStation=T.MathUtils.clamp(car.userData.station+(2.4-5.8*(1-t)**2)/3.32,0,finish);
       die.position.y=deck(rollStation,die.position.x,die.position.z)+.53*size+bounce+1.6*(1-t)**4;
     });
+    return dice;
   };
 }
 function controls(canvas,focus){
@@ -425,8 +498,11 @@ function controls(canvas,focus){
     view.touched=true;
     explore.setAttribute('aria-pressed',String(on));
     explore.textContent=on?'Folgen':'Erkunden';
+    document.getElementById('orbit').hidden=!on;
   }
   explore.onclick=()=>setExplore(!view.pan);
+  const orbit=document.getElementById('orbit');
+  orbit.onclick=()=>{view.yaw+=Math.PI/6;};
   view.explore=setExplore;
   canvas.style.touchAction='none';
   function distance(){
@@ -439,6 +515,7 @@ function controls(canvas,focus){
   }
   document.getElementById('near').onclick=()=>zoom(.8);
   document.getElementById('far').onclick=()=>zoom(1.25);
+  canvas.oncontextmenu=e=>e.preventDefault();
   canvas.onpointerdown=e=>{
     canvas.setPointerCapture(e.pointerId);
     fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -447,10 +524,19 @@ function controls(canvas,focus){
   canvas.onpointermove=e=>{
     const prior=fingers.get(e.pointerId);
     if(!prior)return;
+    const pair=()=>[...fingers.values()];
+    const angle=([a,b])=>Math.atan2(b.y-a.y,b.x-a.x);
     const before=fingers.size===2?distance():0;
+    const bearing=before?angle(pair()):0;
     fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-    if(before)zoom(before/Math.max(1,distance()));
-    else if(view.pan){
+    if(before){
+      zoom(before/Math.max(1,distance()));
+      if(view.pan){
+        const delta=angle(pair())-bearing;
+        view.yaw+=Math.atan2(Math.sin(delta),Math.cos(delta));
+        view.tilt=T.MathUtils.clamp(view.tilt+(e.clientY-prior.y)*.0025,.45,2.7);
+      }
+    }else if(view.pan&&!(e.buttons&2)&&!e.shiftKey){
       const scale=13*view.zoom/canvas.clientHeight;
       const dx=(prior.x-e.clientX)*scale,dz=(prior.y-e.clientY)*scale*1.42;
       const angle=view.yaw+.67;
@@ -653,18 +739,22 @@ export function attachTrack(canvas,settings){
   scene.background=new T.Color('#152e39');
   const sky=document.createElement('canvas');sky.width=2;sky.height=512;
   const skyCtx=sky.getContext('2d'),sunset=skyCtx.createLinearGradient(0,0,0,512);
-  sunset.addColorStop(0,'#487490');sunset.addColorStop(.5,'#ffdea4');sunset.addColorStop(1,'#33515b');
+  sunset.addColorStop(0,'#65b9f1');sunset.addColorStop(.5,'#fff4d5');sunset.addColorStop(1,'#bbdeec');
   skyCtx.fillStyle=sunset;skyCtx.fillRect(0,0,2,512);
   scene.background=new T.CanvasTexture(sky);scene.background.encoding=T.sRGBEncoding;
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=T.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
-  scene.add(new T.HemisphereLight(0xfff8ea,0x8999a4,.72));
-  const sun=new T.DirectionalLight(0xffe6bc,.78);sun.position.set(35,65,-32);scene.add(sun);
+  scene.add(new T.HemisphereLight(0xfffbee,0xd4e3de,.94));
+  const sun=new T.DirectionalLight(0xffefd0,1.03);sun.position.set(35,65,-32);scene.add(sun);
   sun.castShadow=true;
   Object.assign(sun.shadow.camera,{left:-76,right:76,top:58,bottom:-58,near:1,far:180});
   sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0003;
-  part(scene,cube,'#814229',0,-1.1,0,129,2,65);
+  part(scene,cube,'#814229',0,-1.8,0,129,1,65);
+  for(const side of [-1,1]){
+    part(scene,cube,'#94623c',side*64,-.65,0,.7,1.3,64);
+    part(scene,cube,'#94623c',0,-.65,side*32,128,1.3,.7);
+  }
   const board=new T.Mesh(landscape(),new T.MeshLambertMaterial({map:boardTexture()}));
   board.rotation.x=-Math.PI/2;scene.add(board);board.receiveShadow=true;
   let seed=283;
@@ -679,7 +769,7 @@ export function attachTrack(canvas,settings){
   for(let i=0;i<52;i++){
     const angle=i*2*Math.PI/52,h=7+random()*19;
     const mountain=part(scene,cone,'#415d68',Math.cos(angle)*105,h/2-5,Math.sin(angle)*85,18,h,17);
-    mountain.material=new T.MeshLambertMaterial({color:new T.Color('#506875').convertSRGBToLinear(),flatShading:true});
+    mountain.material=new T.MeshLambertMaterial({color:new T.Color('#749793').convertSRGBToLinear(),flatShading:true});
     part(scene,cone,'#e1e6dc',mountain.position.x,h*.88-5,mountain.position.z,4.6,h*.25,4.35);
   }
   for(const z of [10.5,17.7]){
@@ -694,20 +784,34 @@ export function attachTrack(canvas,settings){
   const flag=new T.CanvasTexture(banner);flag.encoding=T.sRGBEncoding;
   const arch=part(scene,cube,'#c24b35',-42,4,14.1,.2,1,7.6);
   arch.material=new T.MeshBasicMaterial({map:flag});
-  woodland(scene,random,samples,clock,focus);
-  const animals=[[-46,9.85,-1.2],[-39,18.55,1.3],[-24,9.65,-1.5],[1,19,1],[14,11,-1],[34,20,1.3],[-37,-9,2],[5,-10,1.6]].map(args=>fox(scene,...args));
-  for(const [x,z,deer] of [[-43,8,true],[-32,6,false],[-24,4,true],[-8,10,false],[8,6,true],[23,-2,false],[16,-17,true],[-29,-15,false],[-15,-4,true],[27,19,false]]){
-    animals.push(wildlife(scene,x,z,deer));
+  const fade={value:0},sites=[],animals=[],cottages=[];
+  function reserve(x,z,clearance,r){
+    if(x< -37&&z>7||shoreline(x,z)<r||routeSamples.some(p=>(p.x-x)**2+(p.z-z)**2<clearance**2))return false;
+    if(sites.some(([cx,cz,other])=>(cx-x)**2+(cz-z)**2<(r+other)**2))return false;
+    sites.push([x,z,r]);
+    return true;
   }
+  for(let i=0;i<1500&&cottages.length<9;i++){
+    const x=random()*98-48,z=random()*51-26;
+    if(reserve(x,z,6.35,3.8))cottages.push([x,z]);
+  }
+  for(let i=0;i<3000&&animals.length<30;i++){
+    const x=random()*117-58,z=random()*56-28;
+    if(!reserve(x,z,animals.length<14?6.6:4.85,1.67))continue;
+    animals.push(animals.length%3===0?fox(scene,x,z,random()*6.28):wildlife(scene,x,z,animals.length%3===1));
+  }
+  const targets=Array.from({length:4},()=>new V());
+  woodland(scene,random,samples,clock,targets,fade,sites);
   const rollDice=makeDice(scene);
-  for(const [x,z] of [[-21,-9],[11,-24],[21,4],[-14,-26]]){
+  for(const [index,[x,z]] of cottages.entries()){
     const start=scene.children.length;
-    part(scene,cube,'#f7d399',x,1,z,4,2,2.6);
+    part(scene,cube,'#9f856d',x,-.38,z,4.12,.84,2.72);
+    part(scene,cube,['#f7d399','#f7eed1','#e6a674'][index%3],x,1,z,4,2,2.6);
     part(scene,cube,'#64372a',x,.77,z+1.32,.7,1.54,.08);
     part(scene,cube,'#96523e',x+1.3,2.91,z-.42,.48,1.5,.46);
     part(scene,cube,'#4e342e',x+1.3,3.68,z-.42,.62,.18,.61);
     for(const side of [-1,1]){
-      part(scene,cube,'#b34c31',x,2.55,z+side*.77,4.6,.24,2).rotation.x=side*.57;
+      part(scene,cube,index%2?'#b34c31':'#3e6775',x,2.55,z+side*.77,4.6,.24,2).rotation.x=side*.57;
       part(scene,cube,'#245467',x+side,1,z+1.31,.75,.9,.05);
       part(scene,cube,'#fff0c1',x+side,1,z+1.36,.06,.92,.05);
       part(scene,cube,'#fff0c1',x+side,1,z+1.36,.76,.06,.05);
@@ -731,7 +835,7 @@ export function attachTrack(canvas,settings){
     const length=sight.distanceSq();
     scenery.forEach((obj,i)=>{
       const box=bounds[i];
-      obj.visible=overview||(!box.containsPoint(sight.start)&&
+      obj.visible=!fade.value||(!box.containsPoint(sight.start)&&
         (!sightRay.intersectBox(box,nearest)||nearest.distanceToSquared(sight.start)>length));
     });
   }
@@ -816,7 +920,7 @@ export function attachTrack(canvas,settings){
       const slope=(deck(station+.16,p.x+d.x*.53,p.z+d.z*.53)-deck(station-.16,p.x-d.x*.53,p.z-d.z*.53))/1.06;
       car.rotation.order='YZX';
       car.position.y=elevation+.022+.014*Math.sin(clock.value*12+i);
-      const bank=(hill(p.x-d.z*.6,p.z+d.x*.6)-hill(p.x+d.z*.6,p.z-d.x*.6))/1.2;
+      const bank=(deck(station,p.x-d.z*.6,p.z+d.x*.6)-deck(station,p.x+d.z*.6,p.z-d.x*.6))/1.2;
       car.rotation.x=-Math.atan(bank);
       car.rotation.z=Math.atan(slope)+.022*Math.sin(clock.value*6+i)+swerve*.13;
       const bend=path.getTangentAt(Math.min(1,(station+1)/finish)).cross(d).y;
@@ -832,7 +936,7 @@ export function attachTrack(canvas,settings){
     indicator.rotateX(-Math.PI/2);
     indicator.scale.setScalar(overview?1.95:1+.05*Math.sin(clock.value*4));
     drawMap(cars,selected);
-    rollDice(move,age,selected);
+    const dice=rollDice(move,age,selected);
     const target=selected.position.clone();
     if(!players.length)target.z+=1;
     const offset=new V(7,4.1,7.7).multiplyScalar(portrait?1.52:1.13);
@@ -888,7 +992,12 @@ export function attachTrack(canvas,settings){
     if(overview&&portrait)camera.up.set(1,0,0);
     camera.lookAt(focus);
     camera.setViewOffset(w,h,(w-right)/2,h/2-centerY,w,h);
-    clearSight(view.pan?{position:focus}:selected);
+    fade.value=settings.racing&&!view.pan&&!overview?1:0;
+    if(fade.value){
+      targets[0].copy(selected.position).y+=.75;
+      for(const die of dice)if(die.visible)targets[fade.value++].copy(die.position);
+    }
+    clearSight(selected);
     scene.fog=overview?null:mist;
     renderer.render(scene,camera);
   }

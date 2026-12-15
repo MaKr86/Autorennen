@@ -3,6 +3,7 @@
   "short_name":"Kurvenpokal",
   "start_url":"/",
   "scope":"/",
+  "icons":[{"src":"/icon.svg","sizes":"any","type":"image/svg+xml"}],
   "display":"fullscreen",
   "display_override":["fullscreen","standalone"],
   "theme_color":"#102421",

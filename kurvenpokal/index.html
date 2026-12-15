@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
-<link rel="icon" href="data:,"><link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg"><link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#102421">
@@ -11,7 +11,7 @@
 <header><a class="brand" href="/">KURVEN<span>POKAL</span></a><button id="back3d" class="quiet" hidden>3D-Ansicht</button><button id="full" class="quiet" aria-label="Vollbild" title="Vollbild">⛶ Vollbild</button><button id="openMenu" class="quiet" aria-haspopup="dialog">☰ Menü</button></header>
 <div class="layout"><section class="scene" aria-label="3D-Rennstrecke">
 <canvas id="board" aria-label="Bergstrecke mit 160 Feldern"></canvas><div id="event" hidden></div>
-<canvas id="mini" width="256" height="128" aria-label="Streckenkarte"></canvas><div class="legend"><button class="quiet" id="explore" aria-pressed="false">Erkunden</button><button class="quiet" id="center" title="Kamera zurücksetzen">Zentrieren</button><button id="near" class="quiet" aria-label="Heranzoomen">+</button><button id="far" class="quiet" aria-label="Herauszoomen">−</button><button class="quiet" type="button" id="view">Draufsicht</button></div>
+<canvas id="mini" width="256" height="128" aria-label="Streckenkarte"></canvas><div class="legend"><button class="quiet" id="explore" aria-pressed="false">Erkunden</button><button class="quiet" id="orbit" hidden title="Drehen mit zwei Fingern oder rechter Maustaste">Drehen</button><button class="quiet" id="center" title="Kamera zurücksetzen">Zentrieren</button><button id="near" class="quiet" aria-label="Heranzoomen">+</button><button id="far" class="quiet" aria-label="Herauszoomen">−</button><button class="quiet" type="button" id="view">Draufsicht</button></div>
 </section>
 <aside class="panel">
 <section id="welcome"><small id="inviteLabel">SOLO ODER ONLINE · 2–6 PERSONEN</small><h2 id="welcomeTitle">Grand Prix</h2><p id="welcomeText"></p>
@@ -39,6 +39,7 @@
 <button class="outline" id="shareLobby">Lobby teilen</button>
 
 
+<button class="outline" id="music" aria-pressed="true">Musik · An</button>
 <button class="outline" id="motion">Animationen</button>
 <p id="shareStatus" role="status"></p>
 
@@ -54,7 +55,7 @@
 </dialog>
 <dialog id="screenHelp"><form method="dialog"><button class="quiet close" aria-label="Schließen">×</button></form>
 <h2>Vollbild</h2><p id="screenInfo"></p></dialog>
-<dialog id="help"><form method="dialog"><button class="quiet close" aria-label="Schließen">×</button></form><h2>So spielt ihr</h2><p>Wähle „Erkunden“, um frei über die Landschaft zu wischen. „Folgen“ bringt dich zum Auto zurück. Ziehe im Fahrmodus auf der Strecke, um die Kamera zu drehen. Mit zwei Fingern oder dem Mausrad zoomst du. Tippe auf die Karte für die Draufsicht. Der goldene Ring markiert das Auto im Fokus.</p>
+<dialog id="help"><form method="dialog"><button class="quiet close" aria-label="Schließen">×</button></form><h2>So spielt ihr</h2><p>Wähle „Erkunden“, um frei über die Landschaft zu wischen. Drehe die Ansicht mit zwei Fingern, mit gedrückter rechter Maustaste oder über „Drehen“. „Folgen“ bringt dich zum Auto zurück. Ziehe im Fahrmodus auf der Strecke, um die Kamera zu drehen. Mit zwei Fingern oder dem Mausrad zoomst du. Tippe auf die Karte für die Draufsicht. Der goldene Ring markiert das Auto im Fokus.</p>
 <p>Im Solomodus spielst du gegen zwei Computerfahrer. Du kannst direkt starten.</p>
 <p>Gib denselben Lobbynamen ein wie deine Familie oder nutze den Einladungslink. Wer den Namen kennt, kann in die offene Lobby. Ab zwei Personen kann jeder das Rennen im gewählten Modus starten.</p>
 <p>Der höchste Startwurf mit drei Würfeln beginnt. Bei Gleichstand gibt es ein Stechen. Sammle zwei Sechsen, auch über mehrere Züge. Ab deinem nächsten Zug fährst du.</p>
