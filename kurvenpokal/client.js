@@ -207,11 +207,6 @@ async function shareLink(url){
 get('shareGame').onclick=()=>shareLink(new URL('/',location.href).href);
 get('shareLobby').onclick=()=>shareLink(invite());
 
-settings.onField=(move,name,title,rule)=>{
-  get('stage').textContent=name+' · Nr. '+move.event+' · '+(move.landed*50).toLocaleString('de-DE')+' m';
-  get('status').textContent=title;
-  get('detail').textContent=rule;
-};
 const track=attachTrack(get('board'),settings);
 const notice=message=>{get('notice').textContent=message;};
 const invite=()=>{const u=new URL('/',location.href);u.searchParams.set('lobby',code);return u.href;};

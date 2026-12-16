@@ -4,23 +4,23 @@ const teal='#102e34',ivory='#fff4d8',gold='#ffd04c',red='#e4402d';
 const ease=(t,a,b)=>T.MathUtils.smoothstep(t,a,b);
 const tau=2*Math.PI;
 export function eventText(m){
-  const money='5 Spielmarken in die Kasse';
+  const money='5 Spielmarken in die Kasse zahlen';
   const distance=(m.to*50).toLocaleString('de-DE')+' m';
   switch(m.event){
-    case 1:return ['Pfffft!','Die Luft ist raus!','1× aussetzen für den Radwechsel'];
-    case 2:return ['ZACK!','Parkplatz mit Vollpension','Parkverbot · 2× aussetzen'];
-    case 3:return ['HUST!','Der Vergaser hat Schluckauf',money];
-    case 4:return ['WUSCH!','Wer hat die Rakete bestellt?','Spurtprämie · Vor auf 3.000 m'];
-    case 5:return ['KLONK!','Der Motor macht Feierabend',m.garage?'Werkstatt · Warten, bis dich jemand einholt':'Werkstatt · Als Schlusslicht 1× aussetzen'];
-    case 6:return ['HÄ?!','Wo bitte geht’s nach vorne?','1× aussetzen und 5 Marken zahlen'];
-    case 7:return ['UFF!','Einmal Muskelkraft, bitte!',m.effect?'Vollgetankt · Aufschließen auf '+distance:'Vollgetankt · Noch einmal würfeln'];
-    case 8:return m.effect>0?['HOPP!','Das Murmeltier gibt Gas!','Freie Fahrt · 2 Felder vor']:
-      m.effect<0?['MÄÄH!','Die Ziege klaut die Startnummer!','Der Ziege nach · 1 Feld zurück']:
-      ['MUUH!','Bitte alle lächeln!','Gruppenfoto mit Kühen · Hier stehen bleiben'];
-    case 9:return ['HOPPLA!','Das Reh hat Vorfahrt!','Wildwechsel · Zurück zu Nr. 8'];
-    case 10:return ['PIEEP!','Rückwärtsgang mit Aussicht',m.effect?'Brückenstopp · Zurück auf '+distance:'Halteverbot · '+money];
-    case 11:return ['TATÜ!','Blaulicht statt Grün','Halteverbot · 2× aussetzen'];
-    case 12:return ['BRZZT!','Die Zündkerze funkt SOS!','Auf alle warten und zuletzt ins Ziel'];
+    case 1:return ['Pfffft!','Plattfuß statt Vollgas!','Für den Reifenwechsel 1 Runde aussetzen','tyre'];
+    case 2:return ['ZACK!','Parkplatz mit Vollpension!','Im Parkverbot geparkt · 2 Runden aussetzen','stop'];
+    case 3:return ['HUST!','Der Vergaser hat Schluckauf!',money,'repair'];
+    case 4:return ['WUSCH!','Wer hat die Rakete bestellt?','Spurtprämie · Vorrücken auf 3.000 m','boost'];
+    case 5:return ['KLONK!','Der Motor macht Feierabend!',m.garage?'In der Werkstatt warten, bis dich jemand einholt':'Als Schlusslicht 1 Runde aussetzen','repair'];
+    case 6:return ['HÄ?!','Wo bitte geht’s nach vorne?','1 Runde aussetzen und 5 Marken zahlen','turn'];
+    case 7:return ['UFF!','Einmal Muskelkraft, bitte!',m.effect?'Vollgetankt · Zum nächsten Auto auf '+distance+' vorfahren':'Vollgetankt · Noch einmal würfeln','fuel'];
+    case 8:return m.effect>0?['HOPP!','Das Murmeltier gibt Gas!','Freie Fahrt · 2 Felder vorrücken','paw']:
+      m.effect<0?['MÄÄH!','Die Ziege klaut die Startnummer!','Der Ziege nach · 1 Feld zurück','paw']:
+      ['MUUH!','Bitte alle lächeln!','Fürs Kuhfoto auf diesem Feld bleiben','paw'];
+    case 9:return ['HOPPLA!','Das Reh hat Vorfahrt!','Wildwechsel · Zurück zu Nr. 8','paw'];
+    case 10:return ['PIEEP!','Rückwärtsgang mit Aussicht!',m.effect?'Zum nächsten Auto zurück auf '+distance:'Halteverbot · '+money,'turn'];
+    case 11:return ['TATÜ!','Blaulicht statt Grün!','Im Halteverbot gestoppt · 2 Runden aussetzen','stop'];
+    case 12:return ['BRZZT!','Die Zündkerze funkt SOS!','Auf alle anderen warten und zuletzt ins Ziel fahren','repair'];
   }
 }
 export function attachEvent(m,car,{colors,part,sphere,cube,tube}){

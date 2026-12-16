@@ -873,6 +873,32 @@ export function attachTrack(canvas,settings){
   let previousFrame=0,dirty=true;
   new ResizeObserver(()=>{dirty=true;}).observe(panel);
   let show=null;
+  const pit=document.getElementById('pit');
+  const pitCard=pit.querySelector('.pit-card');
+  let entrance;
+  function showBoard(move,name,title,rule,icon){
+    const bonus=move.event===4||move.event===7||move.event===8&&move.effect>0;
+    pit.dataset.kind=bonus?'bonus':move.event===8&&!move.effect?'photo':'penalty';
+    document.getElementById('pit-name').textContent=name;
+    document.getElementById('pit-field').textContent='Nr. '+move.event+' · '+(move.landed*50).toLocaleString('de-DE')+' m';
+    document.getElementById('pit-title').textContent=title;
+    document.getElementById('pit-rule').textContent=rule;
+    document.getElementById('pit-icon').setAttribute('href','#'+icon);
+    pit.hidden=false;
+    if(reduced.matches)return;
+    // Drive the sign from the very same clock as the car, including slow frames.
+    entrance=pitCard.animate([
+      {transform:'translateX(110vw) rotate(13deg)',offset:0},
+      {transform:'translateX(110vw) rotate(13deg)',offset:.045,easing:'cubic-bezier(.15,.7,.25,1)'},
+      {transform:'translateX(-4%) rotate(-3deg)',offset:.16,easing:'ease-in-out'},
+      {transform:'translateX(1%) rotate(1deg)',offset:.205,easing:'ease-out'},
+      {transform:'rotate(-1deg)',offset:.25},
+      {transform:'rotate(-1deg)',offset:.89,easing:'ease-in-out'},
+      {transform:'translateX(3%) rotate(2deg)',offset:.92,easing:'ease-in'},
+      {transform:'translateX(-110vw) rotate(-12deg)',offset:1}
+    ],{duration:sceneTime,fill:'both'});
+    entrance.pause();
+  }
   const exclamation=document.createElement('span');
   exclamation.id='exclamation';
   exclamation.hidden=true;
@@ -880,6 +906,9 @@ export function attachTrack(canvas,settings){
   function endShow(){
     if(!show)return;
     show.close();
+    entrance?.cancel();
+    entrance=null;
+    pit.hidden=true;
     exclamation.hidden=true;
     document.body.classList.remove('on-field');
     show=null;
@@ -975,11 +1004,12 @@ export function attachTrack(canvas,settings){
     if(onField){
       if(!show){
         show=attachEvent(move,selected,{colors,part,sphere,cube,tube});
-        const [noise,title,rule]=eventText(move);
+        const [noise,title,rule,icon]=eventText(move);
         exclamation.textContent=noise;
         document.body.classList.add('on-field');
-        settings.onField?.(move,players[move.seat].name,title,rule);
+        showBoard(move,players[move.seat].name,title,rule,icon);
       }
+      if(entrance)entrance.currentTime=sceneAge;
       show.draw(progress);
     }
     indicator.material.opacity=.85*(1-framing);
@@ -1044,10 +1074,14 @@ export function attachTrack(canvas,settings){
     camera.position.copy(eye);camera.up.set(0,1,0);
     if(overview&&portrait)camera.up.set(1,0,0);
     camera.lookAt(focus);
-    camera.setViewOffset(w,h,(w-right)/2,h/2-centerY,w,h);
+    // Give the car the upper part of the screen and the pit board the lower part.
+    const stage=onField?(reduced.matches?1:smooth(progress,0,.15)*(1-smooth(progress,.89,1))):0;
+    const actionHeight=Math.max(100,h*.64-top);
+    const actionCenter=T.MathUtils.lerp(centerY,top+actionHeight*.52,stage);
+    camera.setViewOffset(w,h,(w-right)/2*(1-stage),h/2-actionCenter,w,h);
     if(framing){
       followEvent(camera,focus,selected,move,progress,reduced.matches?1:framing,
-        right/h,available/h,overview&&portrait);
+        T.MathUtils.lerp(right,w,stage)/h,T.MathUtils.lerp(available,actionHeight,stage)/h,overview&&portrait);
     }
     if(onField){
       const pop=reduced.matches?1:smooth(progress,.13,.21)*(1-smooth(progress,.63,.77));

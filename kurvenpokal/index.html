@@ -12,6 +12,31 @@
 <div class="layout"><section class="scene" aria-label="3D-Rennstrecke">
 <canvas id="board" aria-label="Bergstrecke mit 160 Feldern"></canvas><div id="event" hidden></div>
 <canvas id="mini" width="256" height="128" aria-label="Streckenkarte"></canvas><div class="legend"><button class="quiet" id="explore" aria-pressed="false">Erkunden</button><button class="quiet" id="orbit" hidden title="Drehen mit zwei Fingern oder rechter Maustaste">Drehen</button><button class="quiet" id="center" title="Kamera zurücksetzen">Zentrieren</button><button id="near" class="quiet" aria-label="Heranzoomen">+</button><button id="far" class="quiet" aria-label="Herauszoomen">−</button><button class="quiet" type="button" id="view">Draufsicht</button></div>
+<div id="pit" hidden role="status" aria-live="polite" aria-atomic="true">
+  <div class="pit-card">
+    <div class="pit-head"><span id="pit-name"></span><span id="pit-field"></span></div>
+    <div class="pit-body">
+      <svg aria-hidden="true" viewBox="0 0 72 72" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+        <defs>
+          <g id="tyre">
+            <path d="M12 53A27 27 0 1 1 60 53L65 58Q67 63 60 63H12Q5 63 7 58Z" fill="#13282e"/>
+            <circle cx="36" cy="37" r="16"/><circle cx="36" cy="37" r="5"/>
+            <path d="M36 21v11m0 10v11M20 37h11m10 0h11M55 17l6-9m0 16 8-4"/>
+          </g>
+          <g id="stop"><circle cx="36" cy="36" r="27" stroke-width="7"/><path d="m18 18 36 36m0-36L18 54" stroke-width="6"/></g>
+          <g id="repair"><path d="M43 32a17 17 0 0 0 20-21L51 22l-5-5L57 6a17 17 0 0 0-22 20L10 51a8 8 0 0 0 11 11Z" fill="currentColor"/><circle cx="16" cy="56" r="3" fill="#13282e" stroke="none"/></g>
+          <g id="boost"><path d="M10 15l19 21-19 21m28-42 19 21-19 21" stroke-width="10"/></g>
+          <g id="turn"><path d="M34 14 12 35l22 21M15 35h28q16 0 16 16v9" stroke-width="8"/></g>
+          <g id="fuel"><path d="M8 62h40M14 62V11h29v51M43 32q9 0 9 10v7a6 6 0 0 0 12 0V24l-10-10"/><path d="M21 19h15v12H21z" fill="currentColor"/></g>
+          <g id="paw" fill="currentColor"><ellipse cx="12" cy="31" rx="5" ry="8"/><ellipse cx="27" cy="17" rx="5" ry="8"/><ellipse cx="45" cy="17" rx="5" ry="8"/><ellipse cx="60" cy="31" rx="5" ry="8"/><path d="M15 53Q36 12 57 53Q61 67 43 61Q36 58 29 61Q11 67 15 53Z"/></g>
+        </defs>
+        <use id="pit-icon" href="#tyre"/>
+      </svg>
+      <strong id="pit-title"></strong>
+    </div>
+    <div id="pit-rule"></div>
+  </div>
+</div>
 </section>
 <aside class="panel">
 <section id="welcome"><small id="inviteLabel">SOLO ODER ONLINE · 2–6 PERSONEN</small><h2 id="welcomeTitle">Grand Prix</h2><p id="welcomeText"></p>

@@ -195,6 +195,54 @@ html:fullscreen .shell,html:fullscreen .layout,html:fullscreen .scene{height:100
   content:'';position:absolute;left:48%;top:94%;width:13px;height:13px;
   background:#ffcd56;clip-path:polygon(0 0,100% 0,0 100%);
 }
-.on-field #detail{color:#ffda8a;font-weight:750}
 .on-field .legend,.on-field #mini{opacity:0;pointer-events:none}
 .legend,#mini{transition:opacity .32s ease}
+/* Painted enamel pit board. Keep the menu accessible above the action. */
+.panel{transition:opacity .2s ease}
+.on-field .panel{opacity:0;pointer-events:none;visibility:hidden}
+#pit{
+  --trim:#ffc54b;--tag:#bb3627;
+  position:absolute;z-index:2;top:64%;left:50%;transform:translateX(-50%);
+  width:min(92vw,680px,102dvh);pointer-events:none;
+  font-size:clamp(15px,min(3.9vw,2.95dvh),23px);text-align:center;
+}
+#pit[data-kind=bonus]{--trim:#9df3bd;--tag:#08755a}
+#pit[data-kind=photo]{--trim:#afedff;--tag:#24628f}
+.pit-card{
+  position:relative;color:#fff4d8;background:linear-gradient(165deg,#23474b,#0d252b 70%);
+  border:.17em solid var(--trim);border-radius:.95em;
+  box-shadow:0 0 0 .15em #0c2026,0 .37em 0 #07171d,0 .88em 1.65em #04101580,
+    inset 0 .12em 0 #ffffff32;
+  padding:.62em .7em .58em;
+}
+.pit-head{
+  display:flex;align-items:center;justify-content:center;gap:.78em;
+  width:fit-content;max-width:94%;margin:-1.58em auto .35em;
+  padding:.35em 1.1em;background:var(--tag);border:2px solid #fff4d8;border-radius:.42em;
+  box-shadow:0 .2em #081c22;transform:skewX(-8deg);
+  font-weight:900;font-size:.86em;line-height:1.2;color:white;
+}
+#pit-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pit-field{white-space:nowrap;font-variant-numeric:tabular-nums}
+.pit-head::before,.pit-head::after{
+  content:"";flex:none;width:1.25em;height:1em;
+  background:conic-gradient(#10292e 25%,#fff5dc 0 50%,#10292e 0 75%,#fff5dc 0) 0 0/.5em .5em;
+}
+.pit-body{display:flex;align-items:center;justify-content:center;gap:.6em;padding:.22em .4em .45em}
+.pit-body svg{flex:none;width:2.9em;height:2.9em;color:var(--trim);filter:drop-shadow(0 3px #081c22)}
+#pit-title{font-size:1.44em;font-weight:950;line-height:1.05;font-style:italic;letter-spacing:-.03em;text-wrap:balance;text-shadow:0 .09em #06171b}
+#pit-rule{
+  background:var(--trim);color:#0e252b;font-weight:900;font-size:1.06em;
+  line-height:1.16;padding:.42em .55em;border-radius:.48em;text-wrap:balance;
+}
+@media(max-height:600px){
+  #pit{width:min(92vw,620px);font-size:clamp(13px,3.55dvh,17px)}
+  .pit-body{padding:0 0 .25em}
+  .pit-body svg{width:2.1em;height:2.1em}
+  .pit-card{padding:.52em .5em .38em}
+  #pit-title{font-size:1.24em}
+  #pit-rule{padding:.27em .35em}
+}
+@media(orientation:portrait) and (min-height:640px){
+  #pit{top:57%}
+}
