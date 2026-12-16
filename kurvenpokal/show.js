@@ -7,20 +7,20 @@ export function eventText(m){
   const money='5 Spielmarken in die Kasse zahlen';
   const distance=(m.to*50).toLocaleString('de-DE')+' m';
   switch(m.event){
-    case 1:return ['Pfffft!','Plattfuß statt Vollgas!','Für den Reifenwechsel 1 Runde aussetzen','tyre'];
-    case 2:return ['ZACK!','Parkplatz mit Vollpension!','Im Parkverbot geparkt · 2 Runden aussetzen','stop'];
+    case 1:return ['Pfffft!','Der Reifen macht Diät!','Für den Reifenwechsel 1 Runde aussetzen','tyre'];
+    case 2:return ['ZACK!','Wild geparkt, teuer gechillt!','Parkverbot! 2 Runden aussetzen','stop'];
     case 3:return ['HUST!','Der Vergaser hat Schluckauf!',money,'repair'];
-    case 4:return ['WUSCH!','Wer hat die Rakete bestellt?','Spurtprämie · Vorrücken auf 3.000 m','boost'];
-    case 5:return ['KLONK!','Der Motor macht Feierabend!',m.garage?'In der Werkstatt warten, bis dich jemand einholt':'Als Schlusslicht 1 Runde aussetzen','repair'];
-    case 6:return ['HÄ?!','Wo bitte geht’s nach vorne?','1 Runde aussetzen und 5 Marken zahlen','turn'];
-    case 7:return ['UFF!','Einmal Muskelkraft, bitte!',m.effect?'Vollgetankt · Zum nächsten Auto auf '+distance+' vorfahren':'Vollgetankt · Noch einmal würfeln','fuel'];
+    case 4:return ['WUSCH!','Wer hat die Rakete bestellt?!','Spurtprämie · Vorrücken auf 3.000 m','boost'];
+    case 5:return ['KLONK!','Klonk! Der Motor kündigt!',m.garage?'In der Werkstatt warten, bis dich jemand einholt':'Als Schlusslicht 1 Runde aussetzen','repair'];
+    case 6:return ['HÄ?!','Links? Rechts? Äh … ja!','1 Runde aussetzen und 5 Marken zahlen','turn'];
+    case 7:return ['UFF!','Benzin alle? Beine an!',m.effect?'Vollgetankt · Zum nächsten Auto auf '+distance+' vorfahren':'Vollgetankt · Noch einmal würfeln','fuel'];
     case 8:return m.effect>0?['HOPP!','Das Murmeltier gibt Gas!','Freie Fahrt · 2 Felder vorrücken','paw']:
       m.effect<0?['MÄÄH!','Die Ziege klaut die Startnummer!','Der Ziege nach · 1 Feld zurück','paw']:
       ['MUUH!','Bitte alle lächeln!','Fürs Kuhfoto auf diesem Feld bleiben','paw'];
     case 9:return ['HOPPLA!','Das Reh hat Vorfahrt!','Wildwechsel · Zurück zu Nr. 8','paw'];
     case 10:return ['PIEEP!','Rückwärtsgang mit Aussicht!',m.effect?'Zum nächsten Auto zurück auf '+distance:'Halteverbot · '+money,'turn'];
-    case 11:return ['TATÜ!','Blaulicht statt Grün!','Im Halteverbot gestoppt · 2 Runden aussetzen','stop'];
-    case 12:return ['BRZZT!','Die Zündkerze funkt SOS!','Auf alle anderen warten und zuletzt ins Ziel fahren','repair'];
+    case 11:return ['TATÜ!','Nur ganz kurz, Herr Wachtmeister!','Halteverbot! 2 Runden aussetzen','stop'];
+    case 12:return ['BRZZT!','Die Zündkerze nimmt frei!','Auf alle anderen warten und zuletzt ins Ziel fahren','repair'];
   }
 }
 export function attachEvent(m,car,{colors,part,sphere,cube,tube}){
@@ -184,10 +184,6 @@ export function attachEvent(m,car,{colors,part,sphere,cube,tube}){
     }
     if(n===7){
       // The board already has a pump here. Leave the steering wheel in the cockpit.
-      const steering=pilot.userData.steering;
-      const socket=mount(car);
-      socket.position.copy(home);
-      socket.add(steering);
       const legs=[];
       for(const side of [-1,1]){
         const leg=group(mount(pilot),0,.06,side*.16);
@@ -216,7 +212,7 @@ export function attachEvent(m,car,{colors,part,sphere,cube,tube}){
         oval(critter,teal,-.28+s*.23,1.48,.438,.065,.09,.06);
         oval(critter,fur,-.27+s*.42,1.73,0,.136,.25,.1).rotation.z=-s*.65;
         if(deer||goat||cow){
-          cylinder(critter,'#6b3924',-.26+s*.22,1.98,0,.053,deer?.74:.46,.057).rotation.z=-s*.35;
+          cylinder(critter,'#6b3924',-.26+s*.22,1.98,0,.053,deer ? .74:.46,.057).rotation.z=-s*.35;
           if(deer)cylinder(critter,'#6b3924',-.26+s*.42,2.11,0,.046,.33,.045).rotation.z=-s*.96;
         }
         for(const z of [-.22,.22])oval(critter,fur,s*.32,.28,z,.12,.32,.115);
@@ -264,9 +260,87 @@ export function attachEvent(m,car,{colors,part,sphere,cube,tube}){
     }
   }
   setup();
-  // These meshes reuse the board's materials and geometry. Detach only the
-  // temporary children, even when a race is aborted in the middle of a gag.
+  // Keep the wheel in the cockpit, even when the driver leaps out or throws
+  // both hands in the air. All poses are sampled from shared event time.
   const steering=pilot.userData.steering;
+  const socket=mount(car);
+  socket.position.copy(home);
+  socket.add(steering);
+  const {head,arms,brows,mouth,teeth}=car.userData.expression;
+  const n=m.event;
+  const celebrate=n===4||n===8&&m.effect>=0;
+  const furious=[2,5,11].includes(n)||n===8&&m.effect<0;
+  const stunned=[3,6,9,10].includes(n);
+  const mood=mount(head);
+  const accents=[];
+  if(celebrate){
+    for(let i=0;i<14;i++){
+      const piece=box(mood,[gold,red,'#44e9dc',ivory][i%4],0,0,0,.085,.17,.04);
+      accents.push(piece);
+    }
+  }else if(furious){
+    for(let i=0;i<4;i++){
+      const corner=group(mood);
+      box(corner,red,0,.067,0,.056,.17,.06);
+      box(corner,red,0,0,.067,.056,.06,.17);
+      corner.rotation.x=i*Math.PI/2;
+      accents.push(corner);
+    }
+  }else{
+    for(let i=0;i<3;i++)accents.push(oval(mood,'#59d9ff',0,0,0,.048,.12,.061));
+  }
+  function react(t){
+    const surprise=ease(t,.12,.2)*(1-ease(t,.23,.33));
+    const hold=ease(t,.21,.35)*(1-ease(t,.8,.96));
+    const punch=Math.sin(t*tau*5),bounce=Math.abs(punch),wave=Math.sin(t*tau*3);
+    const push=n===7;
+    // A glance to the audience, followed by a double take or a slow slump.
+    if(!push){
+      pilot.position.y=home.y+.19*surprise+hold*(celebrate ? .13+.28*bounce:furious ? .11*bounce:stunned ? .055*wave:-.095);
+      pilot.rotation.y=T.MathUtils.lerp(pilot.rotation.y,-.89+.15*wave,hold*.68);
+    }
+    head.rotation.y=hold*(push?-.69:n===6?1.06*wave:stunned ? .48*wave:furious ? .24*Math.sin(t*60):-.28);
+    head.rotation.z=.36*surprise+hold*(celebrate ? .26+.18*punch:push?-.19+.13*wave:furious?-.13+.17*punch:stunned ? .17*wave:-.48+.08*wave);
+    head.scale.setScalar(1+.22*surprise+.13*hold);
+    mouth.scale.set(.026+.017*hold,.02+.09*surprise+hold*(celebrate ? .073:stunned ? .059:.023),.093+hold*(celebrate ? .057:stunned?-.033:.013));
+    teeth.visible=celebrate&&hold>.4;
+    arms.forEach((arm,i)=>{
+      const side=i?1:-1;
+      const brow=brows[i];
+      brow.visible=hold>.1||surprise>.1;
+      brow.position.y=.52+.084*surprise+.035*hold;
+      brow.rotation.x=side*hold*(furious?-.62:celebrate?-.16:.56);
+      const pump=i?bounce:Math.abs(Math.cos(t*tau*5));
+      let lift=0,spread=0;
+      if(celebrate){lift=.73+.38*pump;spread=1.36;}
+      else if(furious){lift=i ? .87+.31*punch:.12;spread=i?1.44:.2;}
+      else if(push){lift=.49;spread=.04;}
+      else if(stunned){lift=.49+.31*wave;spread=1.48;}
+      else{lift=i?1.27+.11*wave:-.18;spread=i ? .45:1.04;}
+      arm.rotation.order='YXZ';
+      arm.rotation.y=-side*(spread*hold+.42*surprise);
+      arm.rotation.z=lift*hold+.39*surprise;
+      arm.scale.x=1+hold*(push ? .18:.57);
+    });
+    mood.visible=hold>0;
+    mood.scale.setScalar(Math.max(.001,hold));
+    accents.forEach((piece,i)=>{
+      if(celebrate){
+        const u=(t*2.8+i/14)%1,a=i*2.4;
+        piece.position.set(-.35+.24*Math.cos(a),.34+1.23*Math.sin(u*Math.PI)-u*.64,Math.sin(a)*(.41+u*.88));
+        piece.rotation.set(a+t*16,t*23,a+t*10);
+      }else if(furious){
+        const sign=i*Math.PI/2+Math.PI*.25;
+        piece.position.set(.28,.84-.13*Math.cos(sign)+.058*punch,.52-.13*Math.sin(sign));
+        piece.scale.setScalar(1.13+.2*punch);
+      }else{
+        const u=(t*3+i/3)%1;
+        piece.position.set(.2,.6-u*.53,.36+u*.49);
+        piece.rotation.x=-.8;
+        piece.scale.set(.055,.13,.06).multiplyScalar(Math.sin(Math.PI*u));
+      }
+    });
+  }
   return {
     draw(t){
       const blend=ease(t,0,.12)*(1-ease(t,.9,1));
@@ -276,9 +350,11 @@ export function attachEvent(m,car,{colors,part,sphere,cube,tube}){
       updates.forEach(fn=>fn(t));
       pilot.rotation.y=T.MathUtils.lerp(yaw,pilot.rotation.y,blend);
       pilot.rotation.z*=blend;
+      react(t);
     },
     close(){
       if(steering.parent!==pilot)pilot.add(steering);
+      react(0);
       pilot.position.copy(home);
       pilot.rotation.z=0;
       wheels.forEach((wheel,i)=>{

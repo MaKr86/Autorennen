@@ -311,12 +311,18 @@ function driver(car,color){
   pilot.position.set(-.65,1.22,0);car.add(pilot);
   const ball=(...args)=>part(pilot,sphere,...args);
   ball(color,0,.24,0,.28,.37,.31);
-  ball('#fff1ce',0,.77,0,.39,.39,.39);
-  ball('#e69961',.22,.72,0,.26,.26,.32);
-  ball('#4c2b21',0,.84,0,.408,.13,.405);
-  ball(color,0,1.14,0,.36,.055,.086);
-  ball('#ffbb7a',.49,.685,0,.086,.07,.07);
-  ball('#6f2c26',.438,.61,0,.019,.016,.085);
+  const head=new T.Group(),arms=[],brows=[];
+  head.position.y=.48;pilot.add(head);
+  const face=(c,x,y,z,...size)=>part(head,sphere,c,x,y-.48,z,...size);
+  face('#fff1ce',0,.77,0,.39,.39,.39);
+  face('#e69961',.22,.72,0,.26,.26,.32);
+  face('#4c2b21',0,.84,0,.408,.13,.405);
+  face(color,0,1.14,0,.36,.055,.086);
+  face('#ffbb7a',.49,.685,0,.086,.07,.07);
+  const mouth=face('#5f211f',.449,.595,0,.026,.02,.093);
+  const teeth=face('#fff7e2',.47,.611,0,.02,.024,.094);
+  teeth.visible=false;
+  car.userData.expression={head,arms,brows,mouth,teeth};
   ball('#db3422',-.01,.437,0,.32,.094,.36);
   const scarf=ball('#e43c29',-.51,.49,0,.53,.056,.112);
   const steering=new T.Group();
@@ -326,14 +332,22 @@ function driver(car,color){
   rim.rotation.y=Math.PI/2;steering.add(rim);
   part(steering,cube,'#dbd2bb',0,0,0,.05,.05,.48);
   for(const side of [-1,1]){
-    ball('#332a25',.344,.85,side*.18,.137,.16,.17);
-    ball('#274354',.41,.857,side*.18,.098,.119,.133);
-    ball('#fbf6db',.486,.90,side*.199,.03,.035,.038);
-    ball(color,.197,.191,.246*side,.223,.098,.098);
-    part(steering,sphere,'#552e22',0,.035,.224*side,.09,.093,.083);
+    face('#332a25',.344,.85,side*.18,.137,.16,.17);
+    face('#274354',.41,.857,side*.18,.098,.119,.133);
+    face('#fbf6db',.486,.90,side*.199,.03,.035,.038);
+    const brow=face('#321f1a',.438,1,side*.18,.044,.032,.141);
+    brow.visible=false;brows.push(brow);
+    const arm=new T.Group();
+    arm.position.set(.03,.25,.245*side);pilot.add(arm);
+    part(arm,sphere,color,.186,-.014,0,.24,.108,.107);
+    part(arm,sphere,'#ffd583',.342,-.014,0,.055,.116,.116);
+    part(arm,sphere,'#57301e',.435,-.014,0,.132,.134,.131);
+    part(arm,sphere,'#78432c',.407,.062,-side*.072,.082,.08,.08);
+    arms.push(arm);
   }
   return (time,bend)=>{
     steering.rotation.x=.32*Math.sin(time*2.7)+bend*.52;
+    arms.forEach((arm,i)=>arm.rotation.z=(i?-1:1)*steering.rotation.x*.45);
     pilot.rotation.y=.12*Math.sin(time*1.6)+bend*.28;
     scarf.rotation.z=.13*Math.sin(time*7);
   };
@@ -477,17 +491,36 @@ function makeDice(scene){
       const value=move?.dice[i];
       die.visible=!!value&&age<1650;
       if(!die.visible)return;
-      const t=T.MathUtils.clamp((age-i*75)/1030,0,1);
-      const bounce=Math.abs(Math.sin(t*3*Math.PI))*(1-t)*1.62;
-      const size=.98*Math.min(1,(1650-age)/170);
+      const plan=move.throwPlan[i],time=age/1000;
+      const {start,hits,spin,yaw}=plan;
+      const t=T.MathUtils.clamp((time-start)/(hits.at(-1)-start),0,1);
+      const flight=T.MathUtils.clamp((time-start)/(hits[0]-start),0,1);
+      let hop=2.9*(1-flight*flight);
+      for(let j=1;j<hits.length;j++){
+        if(time>=hits[j-1]&&time<hits[j]){
+          hop=19*(time-hits[j-1])*(hits[j]-time);
+        }
+      }
+      const size=.94*Math.min(1,(1650-age)/170);
       const [rx,rz]=angles[value];
-      die.rotation.set(rx+(1-t)**2*Math.PI*4,0,rz+(1-t)**2*Math.PI*(i%2?4:-4));
+      const turns=(1-t)**2*2*Math.PI*spin;
+      die.rotation.set(rx+turns,yaw+turns*.27,rz+turns*.74,'YXZ');
       die.scale.setScalar(size);
-      const across=(i-(move.dice.length-1)/2)*1.23;
-      die.position.copy(car.position);
-      die.position.add(new V(2.4-5.8*(1-t)**2,0,across).applyAxisAngle(new V(0,1,0),car.rotation.y));
-      const rollStation=T.MathUtils.clamp(car.userData.station+(2.4-5.8*(1-t)**2)/3.32,0,finish);
-      die.position.y=deck(rollStation,die.position.x,die.position.z)+.53*size+bounce+1.6*(1-t)**4;
+      const along=plan.along-3.1*(1-t)**3;
+      const across=plan.across+plan.sideDrift*Math.sin(t*Math.PI)-car.userData.lane*.78;
+      die.position.copy(car.position).add(new V(along,0,across).applyAxisAngle(new V(0,1,0),car.rotation.y));
+      const station=T.MathUtils.clamp(car.userData.station+along/3.32,0,finish);
+      const {x,z}=die.position;
+      const y=deck(station,x,z);
+      const d=path.getTangentAt(station/finish);
+      const dx=deck(station+d.x*.03,x+.1,z)-deck(station-d.x*.03,x-.1,z);
+      const dz=deck(station+d.z*.03,x,z+.1)-deck(station-d.z*.03,x,z-.1);
+      const up=new V(-dx,.2,-dz).normalize();
+      // Project the rounded cube onto the road normal to keep corners above the road.
+      const normal=new V(0,1,0).applyQuaternion(die.quaternion.clone().invert());
+      const support=.392*(Math.abs(normal.x)+Math.abs(normal.y)+Math.abs(normal.z))+.108;
+      die.position.y=y+size*support/up.y+hop+.007;
+      die.quaternion.premultiply(new T.Quaternion().setFromUnitVectors(new V(0,1,0),up));
     });
     return dice;
   };
@@ -987,6 +1020,7 @@ export function attachTrack(canvas,settings){
       p.x-=d.z*lane;p.z+=d.x*lane;
       if(n<1)p.x-=(1-n)*(1.65+Math.floor(i/2)*3.25);
       car.userData.station=station;
+      car.userData.lane=lane;
       car.position.copy(p);
       const elevation=deck(station,p.x,p.z);
       const slope=(deck(station+.16,p.x+d.x*.53,p.z+d.z*.53)-deck(station-.16,p.x-d.x*.53,p.z-d.z*.53))/1.06;
@@ -1037,7 +1071,10 @@ export function attachTrack(canvas,settings){
     }
     if(age<1650){
       offset.y+=3;
-      target.add(new V(1,0,0).applyAxisAngle(new V(0,1,0),selected.rotation.y));
+      // Aim between the car and the actual landing cluster, including lateral drift.
+      const spread=move.throwPlan;
+      const center=spread.reduce((v,p)=>v.add(new V(p.along,.6,p.across-selected.userData.lane*.78)),new V());
+      target.add(center.multiplyScalar(.51/spread.length).applyAxisAngle(new V(0,1,0),selected.rotation.y));
     }
     if(mobile.matches&&!(selected.userData.station>56&&selected.userData.station<62)){
       offset.y=Math.max(offset.y,portrait?10:7);
@@ -1051,6 +1088,16 @@ export function attachTrack(canvas,settings){
     }
     offset.applyAxisAngle(new V(0,1,0),view.yaw).multiplyScalar(view.zoom);
     offset.y*=view.tilt;
+    if(age<1650&&!overview&&!view.pan){
+      const throwWidth=move.dice.length===3?8.05:7.25;
+      const minimum=Math.max(throwWidth*h/right,6.2*h/available)/(2*Math.tan(camera.fov*Math.PI/360));
+      const length=Math.max(minimum,offset.length());
+      // A steeper view separates the top faces, except beneath the viaduct.
+      if(selected.userData.station<56||selected.userData.station>62){
+        offset.y=Math.max(offset.y,Math.hypot(offset.x,offset.z)*1.46);
+      }
+      offset.setLength(length);
+    }
     const destination=target.clone().add(offset);
     if(overview){
       target.set(0,0,0);
@@ -1088,8 +1135,8 @@ export function attachTrack(canvas,settings){
       exclamation.hidden=pop===0;
       if(pop){
         camera.updateMatrixWorld();
-        const head=selected.userData.pilot.getWorldPosition(new V());
-        head.y+=1.02;
+        const head=selected.userData.expression.head.getWorldPosition(new V());
+        head.y+=.82;
         head.project(camera);
         const x=T.MathUtils.clamp((head.x+1)*w/2,58,Math.max(58,right-63));
         const y=T.MathUtils.clamp((1-head.y)*h/2,top+30,bottom-32);

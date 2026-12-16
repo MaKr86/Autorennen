@@ -203,8 +203,8 @@ html:fullscreen .shell,html:fullscreen .layout,html:fullscreen .scene{height:100
 #pit{
   --trim:#ffc54b;--tag:#bb3627;
   position:absolute;z-index:2;top:64%;left:50%;transform:translateX(-50%);
-  width:min(92vw,680px,102dvh);pointer-events:none;
-  font-size:clamp(15px,min(3.9vw,2.95dvh),23px);text-align:center;
+  width:min(94vw,870px,124dvh);pointer-events:none;
+  font-size:clamp(16px,min(4.75vw,3.55dvh),29px);text-align:center;
 }
 #pit[data-kind=bonus]{--trim:#9df3bd;--tag:#08755a}
 #pit[data-kind=photo]{--trim:#afedff;--tag:#24628f}
@@ -232,11 +232,11 @@ html:fullscreen .shell,html:fullscreen .layout,html:fullscreen .scene{height:100
 .pit-body svg{flex:none;width:2.9em;height:2.9em;color:var(--trim);filter:drop-shadow(0 3px #081c22)}
 #pit-title{font-size:1.44em;font-weight:950;line-height:1.05;font-style:italic;letter-spacing:-.03em;text-wrap:balance;text-shadow:0 .09em #06171b}
 #pit-rule{
-  background:var(--trim);color:#0e252b;font-weight:900;font-size:1.06em;
+  background:var(--trim);color:#0e252b;font-weight:900;font-size:1.12em;
   line-height:1.16;padding:.42em .55em;border-radius:.48em;text-wrap:balance;
 }
 @media(max-height:600px){
-  #pit{width:min(92vw,620px);font-size:clamp(13px,3.55dvh,17px)}
+  #pit{width:min(94vw,790px);font-size:clamp(14px,4.05dvh,20px)}
   .pit-body{padding:0 0 .25em}
   .pit-body svg{width:2.1em;height:2.1em}
   .pit-card{padding:.52em .5em .38em}
@@ -244,5 +244,12 @@ html:fullscreen .shell,html:fullscreen .layout,html:fullscreen .scene{height:100
   #pit-rule{padding:.27em .35em}
 }
 @media(orientation:portrait) and (min-height:640px){
-  #pit{top:57%}
+  #pit{top:55%}
+}
+
+@media (min-height:601px) and (orientation:landscape){
+  #pit{top:62%}
+}
+@media (max-height:430px){
+  #pit{top:62%}
 }

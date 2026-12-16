@@ -1,3 +1,4 @@
+import {planThrow,throwAudio} from './throw.mjs';
 import {attachTrack,colors,moveDuration} from './track.js';
 import {sceneAudio} from './show.js';
 import {beginRace,arrivalTime,rollTurn,roomKey} from './race.mjs';
@@ -46,39 +47,14 @@ function impact(delay,duration,frequency){
   noise.connect(filter).connect(gain).connect(output);
   noise.start(start);
 }
-// A hard plastic edge, short board resonance and secondary corner contacts.
-function diceRoll(count){
-  if(audio?.state!=='running')return;
-  const rate=audio.sampleRate;
-  const buffer=audio.createBuffer(2,Math.ceil(rate*1.38),rate);
-  function click(time,power,pitch,pan){
-    const first=Math.floor(time*rate);
-    const left=buffer.getChannelData(0),right=buffer.getChannelData(1);
-    const modes=[[219,34,.21],[453,54,.17],[1250,92,.18],[2630,169,.29],[4380,240,.16]];
-    for(let i=0;i<rate*.09;i++){
-      const t=i/rate;
-      let v=(Math.random()*2-1)*Math.exp(-520*t)*.46;
-      for(const [hz,decay,gain] of modes){
-        v+=gain*Math.sin(2*Math.PI*hz*(hz<500?1:pitch)*t)*Math.exp(-t*decay);
-      }
-      left[first+i]+=v*power*(1-pan);
-      right[first+i]+=v*power*(1+pan);
-    }
-  }
-  for(let i=0;i<count;i++){
-    const pan=(i-(count-1)/2)*.24;
-    for(const [offset,strength] of [[.343,.51],[.686,.33],[1.03,.22],[1.083,.095],[1.115,.05]]){
-      const time=offset+i*.075+Math.random()*.011;
-      const pitch=.88+Math.random()*.26;
-      click(time,strength,pitch,pan);
-      click(time+.006+Math.random()*.018,strength*.46,pitch*1.08,pan);
-    }
-  }
-  const roll=audio.createBufferSource();
-  roll.buffer=buffer;roll.connect(output);roll.start();
-}
 function sound(move){
-  diceRoll(move.dice.length);
+  if(audio?.state==='running'){
+    const [left,right]=throwAudio(move.throwPlan,audio.sampleRate);
+    const buffer=audio.createBuffer(2,left.length,audio.sampleRate);
+    buffer.copyToChannel(left,0);buffer.copyToChannel(right,1);
+    const roll=audio.createBufferSource();
+    roll.buffer=buffer;roll.connect(output);roll.start();
+  }
   if(move.from!==move.to){
     note(69,174,1.3,.047,'sawtooth',1.64);
     impact(1.75,.48,1400);
@@ -243,7 +219,8 @@ function render(next){
   if(room&&room.version>=next.version)return;
   clearTimeout(revealTimer);
   clearTimeout(unlockTimer);
-  const move=(room||next.rollAfter>Date.now())?next.last:null;
+  const last=(room||next.rollAfter>Date.now())?next.last:null;
+  const move=last?{...last,throwPlan:planThrow(last.dice,next.version,last.seat)}:null;
   const winner=next.players.findIndex(p=>p.rank===1);
   settings.racing=next.phase==='race';
   const focus=next.phase==='finished'&&winner>=0?winner:next.turn;
