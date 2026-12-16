@@ -1,5 +1,6 @@
 import {attachTrack,colors,moveDuration} from './track.js';
-import {beginRace,rollTurn,roomKey} from './race.mjs';
+import {sceneAudio} from './show.js';
+import {beginRace,arrivalTime,rollTurn,roomKey} from './race.mjs';
 const get=id=>document.getElementById(id);
 const codeFromUrl=new URL(location.href).searchParams.get('lobby');
 let code=/^[a-f0-9]{16}$/.test(codeFromUrl??'')?codeFromUrl:null;
@@ -83,7 +84,15 @@ function sound(move){
     impact(1.75,.48,1400);
     note(990,350,.38,.032,'sine',move.passed?.length?2.36:1.75);
   }
-  if(move.event)note(430,125,.55,.09,'triangle',2.45);
+  if(move.event&&audio?.state==='running'){
+    const samples=sceneAudio(move);
+    const clip=audio.createBuffer(1,samples.length,24000);
+    clip.copyToChannel(samples,0);
+    const source=audio.createBufferSource();
+    source.buffer=clip;
+    source.connect(output);
+    source.start(audio.currentTime+arrivalTime(move)/1000);
+  }
   if(move.rank)[392,494,587,784].forEach((n,i)=>note(n,n,.48,.07,'triangle',2.65+i*.14));
 }
 function unlock(){
@@ -234,21 +243,29 @@ function render(next){
   if(room&&room.version>=next.version)return;
   clearTimeout(revealTimer);
   clearTimeout(unlockTimer);
-  const move=room?next.last:null;
+  const move=(room||next.rollAfter>Date.now())?next.last:null;
   const winner=next.players.findIndex(p=>p.rank===1);
   settings.racing=next.phase==='race';
   const focus=next.phase==='finished'&&winner>=0?winner:next.turn;
   if(move)sound(move);
-  if(move&&settings.motion){
+  if(move&&(settings.motion||move.event)){
     animating=true;
     track.update(next.players,move,focus);
     get('action').disabled=true;
     get('dice').hidden=true;
     get('event').hidden=true;
     get('detail').textContent='Die Würfel rollen …';
-    revealTimer=setTimeout(()=>paint(next),1270);
+    revealTimer=setTimeout(()=>{
+      paint(next);
+      if(move.event){
+        get('status').textContent=next.players[move.seat].name+' fährt …';
+        get('detail').textContent=(move.landed-move.from)*50+' m bis zum Ereignisfeld';
+        get('action').hidden=true;
+      }
+    },1270);
     unlockTimer=setTimeout(()=>{
       animating=false;
+      if(move.event)paint(next);
       get('action').disabled=busy;
     },moveDuration(move));
   }else{
@@ -315,9 +332,9 @@ function paint(next){
     if(current)get('players').scrollLeft=current.offsetLeft-get('players').offsetLeft;
 
     const event=get('event');
-    event.hidden=!next.last?.message?.includes('Nr.')&&!next.last?.passed?.length;
+    event.hidden=!!next.last?.event||(!next.last?.skipped?.length&&!next.last?.passed?.length);
     if(!event.hidden){
-      event.textContent=next.last.event?next.last.message.slice(next.last.message.indexOf('Nr.')):'Platz da! '+next.players[next.last.seat].name+' überholt.';
+      event.textContent=next.last.skipped?.length?next.last.skipped.map(name=>name+' setzt aus.').join(' '):'Platz da! '+next.players[next.last.seat].name+' überholt.';
       event.getAnimations().forEach(animation=>animation.cancel());
       event.animate([{opacity:0,transform:'translateY(-16px)'},{opacity:1,transform:'none',offset:.1},{opacity:1,offset:.87},{opacity:0}],{duration:3500,fill:'forwards'});
     }
@@ -352,7 +369,7 @@ function soloRoll(){
   next.version++;
   busy=true;
   render(next);
-  const duration=settings.motion?moveDuration(next.last):0;
+  const duration=settings.motion||next.last.event?moveDuration(next.last):0;
   soloTimer=setTimeout(()=>{
     busy=false;
     if(room.phase==='race'&&room.players[room.turn].bot)soloRoll();
@@ -497,7 +514,7 @@ get('action').onclick=async()=>{
   try{
     const next=(await request('/api/room/'+code,{action,version:room.version,mode:get('mode').value})).room;
     render(next);
-    if(next.last&&settings.motion)await new Promise(resolve=>setTimeout(resolve,moveDuration(next.last)));
+    if(next.last&&(settings.motion||next.last.event))await new Promise(resolve=>setTimeout(resolve,moveDuration(next.last)));
   }
   catch(e){notice(e.message);}
   finally{busy=false;get('action').disabled=false;}

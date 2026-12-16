@@ -1,4 +1,4 @@
-import {beginRace, rollTurn, leaveRoom, returnToLobby, roomKey} from './race.mjs';
+import {moveDuration, beginRace, rollTurn, leaveRoom, returnToLobby, roomKey} from './race.mjs';
 const colors = ['#fa674e','#57d8bd','#ffca62','#729bff','#e498ef','#edf2e8'];
 const result = (data,status=200) => Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 const error = (message,status=400) => result({error:message},status);
@@ -68,6 +68,7 @@ export async function api(request, store) {
         returnToLobby(room);
         for(const p of room.players)p.seen=Date.now();
       } else if (body.action==='roll' && room.phase==='race' && room.turn===seat) {
+        if(room.rollAfter>Date.now())return error('Die Zwischenszene läuft noch.',409);
         if(!room.order){
           const old=room.players.map(p=>p.position);
           beginRace(room);
@@ -75,6 +76,8 @@ export async function api(request, store) {
           room.players.forEach((p,i)=>{p.position=Math.round(old[i]*160/48);p.sixes=2;});
         }
         rollTurn(room);
+        if(room.last.event)room.rollAfter=Date.now()+moveDuration(room.last);
+        else delete room.rollAfter;
       } else return error('Diese Aktion ist gerade nicht möglich.',409);
     }
     room.version=row.version+1;

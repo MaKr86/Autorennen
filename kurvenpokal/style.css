@@ -184,3 +184,5 @@ html:fullscreen .shell,html:fullscreen .layout,html:fullscreen .scene{height:100
   .legend:has(#orbit:not([hidden])) #explore,.legend:has(#orbit:not([hidden])) #orbit{grid-column:span 1;grid-row:2}
   .legend:has(#orbit:not([hidden])) button{width:100%}
 }
+.showtime :is(header,.legend,#mini,#event,.panel){visibility:hidden}
+#cinema{position:fixed;inset:0;width:100%;height:100%;z-index:10;pointer-events:auto}

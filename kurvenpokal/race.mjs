@@ -1,5 +1,11 @@
 export const finish=160;
 export const markers=[0,5,24,45,51,67,79,89,101,108,114,127,148];
+export const sceneTime=5200;
+export const arrivalTime=move=>2950+Math.abs(move.landed-move.from)*110;
+export function moveDuration(move){
+  if(move.event)return arrivalTime(move)+sceneTime+(move.effect?1350:350);
+  return move.rank?4900:move.from===move.to?1750:arrivalTime(move);
+}
 const surprises=[
   [2,'Ein Murmeltier winkt dich durch. Zwei Felder vor!'],
   [-1,'Eine Ziege klaut deine Startnummer. Ein Feld zurück!'],
@@ -11,6 +17,7 @@ function die(){
   return n%6+1;
 }
 export function beginRace(room,random=die){
+  delete room.rollAfter;
   room.phase='race';
   room.last=null;
   room.pot=0;
@@ -33,13 +40,14 @@ function release(room){
     if(p.wait==='last'&&others.every(q=>q.position>=markers[12]))p.wait=null;
   }
 }
-function nextTurn(room,log){
+function nextTurn(room,log,skipped=[]){
   for(;;){
     room.turn=(room.turn+1)%room.players.length;
     const p=room.players[room.turn];
     if(p.rank||p.wait)continue;
     if(!p.skip)return;
     p.skip--;
+    skipped.push(p.name);
     log.push(p.name+' setzt aus.');
   }
 }
@@ -52,7 +60,8 @@ function land(room,p,log,random){
   if(n>0)log.push('Nr. '+n+' ·');
   switch(n){
     case 1:p.skip=1;log.push('Reifenpanne! Einmal aussetzen.');break;
-    case 2:case 11:p.skip=2;log.push('Halteverbot! Zweimal aussetzen.');break;
+    case 2:p.skip=2;log.push('Parkverbot! Zweimal aussetzen.');break;
+    case 11:p.skip=2;log.push('Halteverbot! Zweimal aussetzen.');break;
     case 3:log.push('Vergaserschaden.');pay();break;
     case 4:p.position=60;log.push('Spurtprämie! Vor auf 3.000 m.');break;
     case 5:
@@ -111,7 +120,7 @@ export function rollTurn(room,random=die){
         log.push((landed-from)*50+' m gefahren.');
         again=land(room,p,log,random);
       }else log.push('Keine Strecke erzielt.');
-      for(const q of others)if(q.wait==='garage'&&from<q.position&&p.position>=q.position)q.wait=null;
+      for(const q of others)if(q.wait==='garage'&&from<q.position&&Math.max(landed,p.position)>=q.position)q.wait=null;
       release(room);
       if(room.players.every(q=>q.rank||q.wait)){
         for(const q of room.players)if(q.wait==='garage'){q.wait=null;q.skip=1;}
@@ -119,10 +128,11 @@ export function rollTurn(room,random=die){
       }
     }
   }
-  if(!again&&room.phase==='race')nextTurn(room,log);
+  const skipped=[];
+  if(!again&&room.phase==='race')nextTurn(room,log,skipped);
   const passed=room.players.filter(q=>q!==p&&!q.rank&&q.position>from&&q.position<p.position).map(q=>q.position);
   const event=from===landed?0:Math.max(0,markers.indexOf(landed));
-  room.last={seat,dice,from,landed,to:p.position,effect:p.position-landed,message:log.join(' '),event,passed,rank:p.rank};
+  room.last={seat,dice,skipped,garage:p.wait==='garage',from,landed,to:p.position,effect:p.position-landed,message:log.join(' '),event,passed,rank:p.rank};
 }
 
 function finishIfDecided(room){
@@ -133,6 +143,7 @@ function finishIfDecided(room){
 }
 
 export function returnToLobby(room){
+  delete room.rollAfter;
   room.phase='lobby';
   room.turn=0;
   room.round++;
