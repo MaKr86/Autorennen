@@ -1,6 +1,6 @@
 import {markers,finish,moveDuration,sceneTime,arrivalTime} from './race.mjs';
 export const colors=['#ec3026','#25bca9','#ffd154','#4484dc','#282133','#fff4dc'];
-import {createShow} from './show.js';
+import {attachEvent,eventText} from './show.js';
 export {moveDuration};
 const T=window.THREE;
 const V=T.Vector3;
@@ -400,7 +400,8 @@ function woodland(scene,random,samples,clock,targets,fade,sites){
           if(float(i)>=uFade)break;
           vec3 line=uTargets[i]-cameraPosition;
           float along=dot(anchor-cameraPosition,line)/max(.001,dot(line,line));
-          if(along<=0.||along>=1.)continue;
+          if(along>=1.)continue;
+          along=max(0.,along);
           vec3 delta=cameraPosition+along*line-anchor;
           float width=length(instanceMatrix[0].xyz);
           float height=instanceMatrix[1].y;
@@ -408,7 +409,7 @@ function woodland(scene,random,samples,clock,targets,fade,sites){
           float vertical=smoothstep(height*.65,height+.3,abs(delta.y));
           reveal=min(reveal,max(lateral,vertical));
         }
-        vReveal=mix(.13,1.,reveal);
+        vReveal=mix(.06,1.,reveal);
         float gust=sin(uTime*1.23+anchor.x*.31+anchor.z*.27)+.35*sin(uTime*2.7+anchor.z*.6);
         float flex=max(0.,anchor.y+position.y*instanceMatrix[1].y);
         vec3 sway=vec3(.012*flex*flex*gust,0.,.023*flex*cos(uTime*1.6+anchor.x*.28));
@@ -713,29 +714,39 @@ function fuelStop(scene){
   pump.position.copy(p).add(new V(d.z*3.65,0,-d.x*3.65));
   pump.position.y=ground(pump.position.x,pump.position.z);
   pump.rotation.y=-Math.atan2(d.z,d.x);
-  return t=>{pump.children[3].rotation.y=t*1.7;};
-}
-
-function breakdown(scene){
-  const smoke=Array.from({length:10},(_,i)=>{
-    const puff=part(scene,sphere,'#c7c8bb',0,0,0,1,1,1);
-    puff.material=new T.MeshLambertMaterial({color:i%2?0x76777c:0xdfdbcb,transparent:true,depthWrite:false});
-    return puff;
-  });
-  return (move,car,t,age)=>{
-    for(const [i,puff] of smoke.entries()){
-      puff.visible=[3,5,12].includes(move?.event)&&t>.92&&age<moveDuration(move)+1700;
-      if(!puff.visible)continue;
-      const u=(age/1450+i/10)%1;
-      puff.position.set(.76-u*.44,1+u*2.7,.24*Math.sin(i+age/560)).applyAxisAngle(new V(0,1,0),car.rotation.y).add(car.position);
-      puff.scale.setScalar(.08+u*.36);puff.material.opacity=.82*(1-u);
-    }
+  const meter=part(pump,cube,'#ffde60',0,1.22,.365,.4,.11,.015);
+  return (t,filling)=>{
+    pump.children[3].rotation.y=t*1.7;
+    meter.scale.x=.41*(1-.94*smooth(filling,0,.2)*(1-smooth(filling,.68,.94)));
+    meter.position.x=(meter.scale.x-.41)/2;
   };
 }
 
-export function makeShow(renderer){
-  return createShow(renderer,{roadster,colors,part,sphere,cube,tube});
+// Blend camera angles on an arc so the camera never travels through the car
+// when the player was looking at the opposite side of the road.
+function followEvent(camera,focus,car,move,progress,weight,aspect,available,topView){
+  const axis=new V(0,1,0);
+  const orbit=new T.Spherical().setFromVector3(camera.position.clone().sub(focus));
+  const yaw=car.rotation.y+(move.event===7?-.42+.39*progress:.56-.32*progress);
+  const turn=yaw-orbit.theta;
+  orbit.theta+=Math.atan2(Math.sin(turn),Math.cos(turn))*weight;
+  orbit.phi=T.MathUtils.lerp(orbit.phi,1.08+.115*Math.sin(progress*Math.PI),weight);
+  const width=move.event===7?5.8:move.event===1?4.7:5.65;
+  const distance=Math.max(width/aspect,3.8/available)/(2*Math.tan(camera.fov*Math.PI/360));
+  // Widen the lens on narrow screens instead of backing up through the forest.
+  const radius=Math.min(distance,6.1);
+  camera.zoom=T.MathUtils.lerp(1,radius/distance,weight);
+  camera.updateProjectionMatrix();
+  orbit.radius=Math.exp(T.MathUtils.lerp(Math.log(orbit.radius),Math.log(radius),weight));
+  const center=car.position.clone();
+  center.add(new V(move.event===7?-.18:.32,move.event===1 ? .59 : .88,0).applyAxisAngle(axis,car.rotation.y));
+  // Finish travelling across the board before descending into the close-up.
+  const aim=focus.clone().lerp(center,1-(1-weight)**3);
+  camera.position.copy(aim).add(new V().setFromSpherical(orbit));
+  if(topView)camera.up.set(Math.cos(weight*Math.PI/2),Math.sin(weight*Math.PI/2),0);
+  camera.lookAt(aim);
 }
+
 export function attachTrack(canvas,settings){
   const renderer=new T.WebGLRenderer({canvas,antialias:true});
   renderer.outputEncoding=T.sRGBEncoding;
@@ -846,7 +857,7 @@ export function attachTrack(canvas,settings){
   }
   const cars=colors.map(roadster);scene.add(...cars);
   const celebrate=finishArea(scene,cars);
-  const showSmoke=breakdown(scene);
+
   const pump=fuelStop(scene);
   const indicator=new T.Mesh(new T.RingGeometry(1.49,1.56,56),new T.MeshBasicMaterial({color:0xffda73,transparent:true,opacity:.85}));
   indicator.rotation.x=-Math.PI/2;
@@ -862,9 +873,15 @@ export function attachTrack(canvas,settings){
   let previousFrame=0,dirty=true;
   new ResizeObserver(()=>{dirty=true;}).observe(panel);
   let show=null;
+  const exclamation=document.createElement('span');
+  exclamation.id='exclamation';
+  exclamation.hidden=true;
+  canvas.parentNode.append(exclamation);
   function endShow(){
     if(!show)return;
     show.close();
+    exclamation.hidden=true;
+    document.body.classList.remove('on-field');
     show=null;
     renderer.shadowMap.needsUpdate=true;
     dirty=true;
@@ -873,7 +890,7 @@ export function attachTrack(canvas,settings){
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(!w||!h)return;
     const resized=w!==canvas.userWidth||h!==canvas.userHeight;
-    const pendingScene=move?.event&&(move.start===null||now-move.start<moveDuration(move)+300);
+    const pendingScene=move?.event&&(now-move.start<moveDuration(move)+300);
     if(reduced.matches&&!resized&&!dirty&&!view.touched&&!pendingScene&&!show)return;
     canvas.userWidth=w;canvas.userHeight=h;dirty=false;
     if(move&&now-move.start<moveDuration(move)+300&&now-previousFrame>72){
@@ -881,7 +898,7 @@ export function attachTrack(canvas,settings){
       previousFrame=now;
     }
     if(canvas.width!==Math.floor(w*renderer.getPixelRatio())||canvas.height!==Math.floor(h*renderer.getPixelRatio()))renderer.setSize(w,h,false);
-    camera.aspect=w/h;
+    camera.aspect=w/h;camera.zoom=1;
     const portrait=mobile.matches&&(w<h||h>530);
     const panelRect=panel.getBoundingClientRect();
     const right=portrait?w:panelRect.left;
@@ -890,18 +907,16 @@ export function attachTrack(canvas,settings){
     const available=Math.max(120,bottom-top);
     const centerY=top+available*.5;
     const elapsed=(now-begin)/1000;
-    if(move&&move.start===null)move.start=now;
+
     const age=move?now-move.start:Infinity;
     const sceneAge=move?.event?age-arrivalTime(move):-1;
-    if(sceneAge>=0&&sceneAge<sceneTime){
-      if(!show)show=makeShow(renderer);
-      show.draw(move,players[move.seat].name,sceneAge/sceneTime,reduced.matches);
-      return;
-    }
-    endShow();
+    const onField=!!move?.event&&sceneAge>=0&&sceneAge<sceneTime;
+    const progress=reduced.matches&&onField ? .54 : T.MathUtils.clamp(sceneAge/sceneTime,0,1);
+    const framing=move?.event?smooth(sceneAge,-720,770)*(1-smooth(sceneAge,sceneTime-860,sceneTime+230)):0;
+    if(!onField)endShow();
     clock.value=reduced.matches?0:elapsed;
     for(const animate of animals)animate(clock.value);
-    pump(clock.value);
+    pump(clock.value,onField&&move.event===7?progress:0);
     const t=reduced.matches?1:move?.event?T.MathUtils.clamp((age-1650)/(arrivalTime(move)-1650),0,1)
       :move?T.MathUtils.clamp((age-1650)/Math.max(1,moveDuration(move)-1650),0,1):1;
     const seated=players.length?players:[0,1,2].map(seat=>({seat,position:0}));
@@ -909,7 +924,9 @@ export function attachTrack(canvas,settings){
       car.visible=i<seated.length;
       if(!car.visible)return;
       let n=seated[i].position;
-      const moving=!reduced.matches&&move?.seat===i&&(t<1||move.effect&&sceneAge<sceneTime+1350);
+      const driving=move?.seat===i;
+      const moving=driving&&!reduced.matches&&(t<1||move.effect&&sceneAge<sceneTime+1350);
+      if(driving&&move.event&&reduced.matches&&sceneAge<sceneTime)n=move.landed;
       if(moving){
         const u=move.rank?Math.min(1,t/.68):t;
         n=move.from+(move.landed-move.from)*u*u*(3-2*u);
@@ -925,12 +942,18 @@ export function attachTrack(canvas,settings){
         swerve=Math.max(0,1-distance/2.5)*Math.sin(t*Math.PI);
         lane*=1-1.42*swerve;
       }
-      if(moving&&[1,2,3,5,6,11,12].includes(move.event))lane+=Math.sign(lane)*.78*Math.max(0,(t-.6)/.4);
-      if(moving&&move.event===7)lane+=(-2.2-lane)*Math.sin(Math.PI*Math.min(1,t/.95))**2;
-      const ahead=seated.slice(0,i).filter(other=>other.position===n&&other.seat%2===i%2).length;
-      if(n>=1&&ahead){
-        p.x-=d.x*ahead*2.95;
-        p.z-=d.z*ahead*2.95;
+      if(driving&&move.event===7&&!reduced.matches){
+        const pullIn=smooth(t,.55,1)*(1-smooth(sceneAge,sceneTime-650,sceneTime+210));
+        lane+=(-1.85-lane)*pullIn;
+        // Coast to a stop just inside the square, then push up to the pump.
+        const remaining=.86*smooth(t,.62,.96)*(1-smooth(progress,.34,.75));
+        p.addScaledVector(d,-remaining);
+      }
+      // Cars sharing a square take their places gradually, including bonus moves.
+      const ahead=seated.slice(0,i).filter(other=>other.position===seated[i].position&&other.seat%2===i%2).length;
+      if(ahead&&n>=1){
+        const settle=1-smooth(Math.abs(n-seated[i].position),0,1.35);
+        p.addScaledVector(d,-ahead*2.95*settle);
       }
       p.x-=d.z*lane;p.z+=d.x*lane;
       if(n<1)p.x-=(1-n)*(1.65+Math.floor(i/2)*3.25);
@@ -949,7 +972,17 @@ export function attachTrack(canvas,settings){
     });
     celebrate(seated,move,t,clock.value,age);
     const selected=cars[move&&age<moveDuration(move)+450?move.seat:activeSeat]||cars[0];
-    showSmoke(move,selected,t,age);
+    if(onField){
+      if(!show){
+        show=attachEvent(move,selected,{colors,part,sphere,cube,tube});
+        const [noise,title,rule]=eventText(move);
+        exclamation.textContent=noise;
+        document.body.classList.add('on-field');
+        settings.onField?.(move,players[move.seat].name,title,rule);
+      }
+      show.draw(progress);
+    }
+    indicator.material.opacity=.85*(1-framing);
     indicator.visible=players.length>0;
     indicator.position.copy(selected.position);indicator.position.y+=.045;
     indicator.quaternion.copy(selected.quaternion);
@@ -1012,13 +1045,35 @@ export function attachTrack(canvas,settings){
     if(overview&&portrait)camera.up.set(1,0,0);
     camera.lookAt(focus);
     camera.setViewOffset(w,h,(w-right)/2,h/2-centerY,w,h);
-    fade.value=settings.racing&&!view.pan&&!overview?1:0;
+    if(framing){
+      followEvent(camera,focus,selected,move,progress,reduced.matches?1:framing,
+        right/h,available/h,overview&&portrait);
+    }
+    if(onField){
+      const pop=reduced.matches?1:smooth(progress,.13,.21)*(1-smooth(progress,.63,.77));
+      exclamation.hidden=pop===0;
+      if(pop){
+        camera.updateMatrixWorld();
+        const head=selected.userData.pilot.getWorldPosition(new V());
+        head.y+=1.02;
+        head.project(camera);
+        const x=T.MathUtils.clamp((head.x+1)*w/2,58,Math.max(58,right-63));
+        const y=T.MathUtils.clamp((1-head.y)*h/2,top+30,bottom-32);
+        exclamation.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-100%) rotate(-9deg) scale('+pop+')';
+      }
+    }
+    fade.value=settings.racing&&((!view.pan&&!overview)||framing>.35)?1:0;
     if(fade.value){
       targets[0].copy(selected.position).y+=.75;
-      for(const die of dice)if(die.visible)targets[fade.value++].copy(die.position);
+      if(onField){
+        selected.userData.pilot.getWorldPosition(targets[1]).y+=.45;
+        selected.localToWorld(targets[2].set(1.45,.65,.6));
+        selected.localToWorld(targets[3].set(-1.55,.65,.6));
+        fade.value=4;
+      }else for(const die of dice)if(die.visible)targets[fade.value++].copy(die.position);
     }
     clearSight(selected);
-    scene.fog=overview?null:mist;
+    scene.fog=overview&&!framing?null:mist;
     renderer.render(scene,camera);
   }
   const mist=new T.FogExp2('#e9ebd9',.006);
@@ -1030,6 +1085,10 @@ export function attachTrack(canvas,settings){
     },
     toggle(){dirty=true;overview=!overview;return overview;},
     reset(){endShow();dirty=true;activeSeat=0;players=[];move=null;},
-    update(next,last,seat=0){activeSeat=seat;dirty=true;renderer.shadowMap.needsUpdate=true;players=next;move=last?{...last,start:reduced.matches&&!last.event?-10000:null}:null;}
+    update(next,last,seat=0){
+      endShow();
+      activeSeat=seat;dirty=true;renderer.shadowMap.needsUpdate=true;players=next;
+      move=last?{...last,start:reduced.matches&&!last.event?-10000:performance.now()}:null;
+    }
   };
 }

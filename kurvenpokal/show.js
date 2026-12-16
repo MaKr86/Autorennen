@@ -1,9 +1,9 @@
-// Short, self-contained dioramas. The main board and its cars stay untouched.
+// Event props share the live car’s coordinate system and the board’s lighting.
 const T=window.THREE;
 const teal='#102e34',ivory='#fff4d8',gold='#ffd04c',red='#e4402d';
 const ease=(t,a,b)=>T.MathUtils.smoothstep(t,a,b);
 const tau=2*Math.PI;
-function script(m){
+export function eventText(m){
   const money='5 Spielmarken in die Kasse';
   const distance=(m.to*50).toLocaleString('de-DE')+' m';
   switch(m.event){
@@ -23,55 +23,23 @@ function script(m){
     case 12:return ['BRZZT!','Die Zündkerze funkt SOS!','Auf alle warten und zuletzt ins Ziel'];
   }
 }
-function captions(canvas,m,name,time,still){
-  const g=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
-  const u=Math.min(w/960,h/540),portrait=w<h;
-  const [noise,title,rule]=script(m);
-  g.clearRect(0,0,w,h);
-  g.save();g.translate(w/2,h/2);g.scale(u,u);
-  function card(x,y,width,height,r,color){
-    g.fillStyle=color;g.beginPath();g.roundRect(x-width/2,y-height/2,width,height,r);g.fill();
-  }
-  function text(line,x,y,size,color,limit,italic=false){
-    g.textAlign='center';g.textBaseline='middle';
-    g.font=(italic?'italic ':'')+'900 '+size+'px system-ui, sans-serif';
-    g.fillStyle=color;g.fillText(line,x,y,limit);
-  }
-  const top=portrait?-365:-218,bottom=portrait?372:205;
-  const maxWidth=portrait?875:774;
-  card(0,top,portrait?700:466,portrait?80:47,45,teal);
-  text('NR. '+m.event+'   /   '+name+'   /   '+(m.landed*50).toLocaleString('de-DE')+' m',0,top,portrait?39:23,ivory,portrait?630:412);
-  const t=still ? .62 : time;
-  const pop=ease(t,.18,.25)*(1-ease(t,.74,.83));
-  if(pop){
-    g.save();g.translate([2,3,5,8,9,10,11,12].includes(m.event)?-295:295,portrait?-217:-134);g.rotate(-.16+.04*Math.sin(t*23));
-    g.scale(pop,pop);
-    g.beginPath();
-    for(let i=0;i<30;i++){
-      const a=i/30*tau,r=i%2?.74:1;
-      g.lineTo(Math.cos(a)*r*159,Math.sin(a)*r*75);
-    }
-    g.closePath();g.fillStyle=gold;g.fill();g.strokeStyle=teal;g.lineWidth=5;g.stroke();
-    text(noise,0,2,38,teal,193,true);g.restore();
-  }
-  const slide=1-ease(t,.08,.23);
-  g.translate(0,bottom+slide*(portrait?670:180));
-  const size=portrait?225:113;
-  card(0,6,maxWidth,size,24,'#061b22aa');
-  card(0,0,maxWidth,size,24,teal);
-  text(title,0,portrait?-46:-23,portrait?57:37,ivory,maxWidth-56,true);
-  text(rule,0,portrait?38:24,portrait?47:28,gold,maxWidth-48);
-  const bar=maxWidth-70;
-  card(0,size/2-13,bar,5,3,'#436166');
-  if(time>0)card((time-1)*bar/2,size/2-13,time*bar,5,3,gold);
-  g.restore();
-}
-export function createShow(renderer,{roadster,colors,part,sphere,cube,tube}){
-  const scene=new T.Scene(),camera=new T.PerspectiveCamera(32,1,.1,90);
-  const overlay=document.createElement('canvas');
-  overlay.id='cinema';
-  document.body.append(overlay);
-  document.body.classList.add('showtime');
+export function attachEvent(m,car,{colors,part,sphere,cube,tube}){
+  const scene=new T.Group();
+  scene.position.x=.6;
+  car.add(scene);
+  const {wheels,pilot}=car.userData;
+  const mounts=[scene];
+  const mount=parent=>{
+    const child=new T.Group();
+    parent.add(child);
+    mounts.push(child);
+    return child;
+  };
+  const attached=mount(car);
+  const home=pilot.position.clone();
+  const saved=wheels.map(w=>({position:w.position.clone(),rotation:w.rotation.clone(),scale:w.scale.clone()}));
+  const updates=[];
+  const update=fn=>updates.push(fn);
   const group=(parent=scene,x=0,y=0,z=0)=>{
     const o=new T.Group();parent.add(o);o.position.set(x,y,z);return o;
   };
@@ -79,44 +47,9 @@ export function createShow(renderer,{roadster,colors,part,sphere,cube,tube}){
   const box=(o,c,...args)=>part(o,cube,c,...args);
   const cylinder=(o,c,...args)=>part(o,tube,c,...args);
   const spin=(o,c,x,y,z,r,d)=>{const a=cylinder(o,c,x,y,z,r,d,r);a.rotation.x=Math.PI/2;return a;};
-  const sky=new T.Color('#88d8ff').convertSRGBToLinear();
-  scene.background=sky;scene.fog=new T.Fog(sky,14,30);
-  const light=new T.DirectionalLight(0xffedd4,1.08);light.position.set(6,10,5);
-  scene.add(light,new T.HemisphereLight(0xfffaff,0xd4e1ee,1.06));
-  const updates=[],owned=[];
-  const update=fn=>updates.push(fn);
-  const pine=new T.ConeGeometry(1,1,10);owned.push(pine);
-  let car;
-  function set(m){
+  function setup(){
     const n=m.event,paint=colors[m.seat];
-
-    car=roadster(paint,m.seat);scene.add(car);
-    car.scale.setScalar(1);
-    const {wheels,pilot}=car.userData;
-    // The camera is on the passenger side, with the nose in three-quarter view.
-    box(scene,'#6fb449',0,-.45,0,90,.8,45);
-    box(scene,'#536071',0,-.07,0,90,.14,6);
-    for(let i=-16;i<17;i++){
-      box(scene,i%2?ivory:red,i*1.5,.03,-2.9,1.5,.12,.32);
-      box(scene,ivory,i*2,.007,2.1,1.12,.014,.078);
-    }
-    for(let i=-10;i<=10;i++){
-      const x=i*2.35,h=2.2+1.6*Math.cos(i*13.8)**2;
-      oval(scene,i%2?'#509b70':'#79b66b',x,-.1,-11,5,h*1.3,4);
-      box(scene,'#724133',x,1,-6,.23,2,.23);
-      for(let j=0;j<3;j++)part(scene,pine,['#165949','#207952','#50a751'][j],x,h*(.45+j*.24),-6,1.1-.19*j,h*.8,1.1-.19*j);
-      for(let k=0;k<3;k++)oval(scene,ivory,x+k*.31,5+.6*Math.sin(i)+k*.13,-9,.82,.39,.5);
-    }
-    for(let i=0;i<30;i++){
-      oval(scene,i%2?'#519340':'#91c447',i*.66-10,.22,-4,.59,.23+.24*Math.cos(i)**2,.56);
-      oval(scene,i%3?ivory:gold,i*.66-10,.4,-3.55,.09,.09,.09);
-    }
     update(t=>{
-      const drive=ease(t,0,.24);
-      car.position.set(-.6-(1-drive)*3,.016*Math.sin(t*69),0);
-      car.rotation.z=.044*Math.sin(drive*Math.PI*2);
-      wheels.forEach(w=>w.rotation.z=-drive*6.4);
-      car.userData.animate(t*5,.45*Math.sin(t*23));
       pilot.rotation.z=.17*Math.sin(t*22);
       pilot.rotation.y=-.45-.33*Math.sin(t*17);
     });
@@ -150,7 +83,7 @@ export function createShow(renderer,{roadster,colors,part,sphere,cube,tube}){
           puff.scale.setScalar(.04+.5*Math.abs(Math.sin(Math.PI*u))**.7);
         });
       }
-      update(t=>{if(t>.19){car.rotation.z=.036*Math.sin(t*132);pilot.rotation.z=-.23+.14*Math.sin(t*44);}});
+      update(t=>{if(t>.19){car.rotation.z+=.036*Math.sin(t*132);pilot.rotation.z=-.23+.14*Math.sin(t*44);}});
     }
     function prohibition(cross){
       const o=group(scene,2.4,0,-.58);
@@ -173,13 +106,13 @@ export function createShow(renderer,{roadster,colors,part,sphere,cube,tube}){
     }
     if(n===1){
       const tire=wheels[3];
-      const puddle=oval(car,'#17171c',1.18,.05,.95,.1,.085,.29);
+      const puddle=oval(attached,'#17171c',1.18,.05,.95,.1,.085,.29);
       update(t=>{
-        const f=ease(t,.22,.46);
+        const f=ease(t,.13,.37)*(1-ease(t,.82,.98));
         tire.rotation.z=0;tire.scale.set(1+.36*f,1-.64*f,1+.32*f);
         tire.position.y=.47-.103*f;puddle.scale.x=.8*f;puddle.position.y=.264*f;
-        car.rotation.z=-.084*f;
-        car.position.y=-.099*f;
+        car.rotation.z-=.084*f;
+        car.position.y-=.067*f;
         pilot.rotation.y=-.86*f;pilot.rotation.z=-.37*f;
       });
       for(let i=0;i<6;i++){
@@ -206,7 +139,7 @@ export function createShow(renderer,{roadster,colors,part,sphere,cube,tube}){
         });
       }
       if(n===11){
-        const light=group(car,.93,1.61,0);
+        const light=group(attached,.93,1.61,0);
         cylinder(light,teal,0,0,0,.27,.11,.27);
         const lamp=oval(light,'#137bff',0,.15,0,.23,.27,.23);
         update(t=>{light.visible=t>.19;lamp.scale.y=.29+.13*Math.sin(t*79);});
@@ -217,18 +150,17 @@ export function createShow(renderer,{roadster,colors,part,sphere,cube,tube}){
     if(n===3||n===6||n===10&&!m.effect)money();
     if(n===4){
       const jets=[];
-      for(let i=0;i<7;i++)jets.push(oval(car,i%2?gold:red,-2,.54,0,1,.14,.12));
+      for(let i=0;i<7;i++)jets.push(oval(attached,i%2?gold:red,-2,.54,0,1,.14,.12));
       update(t=>{
         const f=ease(t,.26,.88);
-        car.position.x+=6*f*f;
-        car.rotation.z=.26*Math.sin(f*Math.PI);
-        car.position.y+=.36*Math.sin(f*Math.PI);
+        car.rotation.z+=.26*Math.sin(f*Math.PI);
+        car.position.y+=.22*Math.sin(f*Math.PI);
         jets.forEach((jet,i)=>{
           jet.visible=t>.2;
           jet.position.set(-2.2-.5*Math.sin(t*76+i),.22+i*.099,.32);
           jet.scale.x=.72+.47*Math.sin(i+t*72);
         });
-        wheels.forEach(w=>w.rotation.z-=t*34);
+        wheels.forEach((w,i)=>w.rotation.z=saved[i].rotation.z-f*10*tau);
       });
     }
     if(n===5){
@@ -251,26 +183,25 @@ export function createShow(renderer,{roadster,colors,part,sphere,cube,tube}){
       update(t=>{pilot.rotation.y=1.24*Math.sin(t*27);});
     }
     if(n===7){
-      const pump=group(scene,2.76,0,-.97);
-      box(pump,red,0,1,0,1,2,.71);box(pump,ivory,0,1.68,0,1.11,1,.82);
-      box(pump,teal,0,1.69,.43,.85,.56,.05);
-      const meter=box(pump,gold,0,1.68,.47,.12,.28,.05);
-      spin(pump,red,0,2.47,0,.35,.14);spin(pump,ivory,0,2.47,.08,.24,.06);
+      // The board already has a pump here. Leave the steering wheel in the cockpit.
+      const steering=pilot.userData.steering;
+      const socket=mount(car);
+      socket.position.copy(home);
+      socket.add(steering);
       const legs=[];
       for(const side of [-1,1]){
-        const leg=group(pilot,0,.06,side*.16);
+        const leg=group(mount(pilot),0,.06,side*.16);
         box(leg,paint,0,-.27,0,.2,.6,.21);oval(leg,teal,.08,-.55,0,.2,.1,.13);legs.push(leg);
       }
       update(t=>{
-        const jump=ease(t,.2,.47),push=ease(t,.47,.95);
-        car.position.x+=1.24*push;
+        const jump=ease(t,.10,.34)*(1-ease(t,.75,.96));
+        const push=ease(t,.34,.75);
+        const hop=Math.sin(Math.PI*jump);
         const stride=Math.sin(t*68);
-        pilot.position.set(-.65-1.74*jump,1.22-.43*jump+1.45*Math.sin(jump*Math.PI)+.055*stride,.39*jump);
+        pilot.position.set(-.65-1.73*jump,1.22-.45*jump+1.34*hop+.055*stride*jump,.22*jump+.56*hop);
         pilot.rotation.z=-jump*.48;pilot.rotation.y=-.12;
-        pilot.userData.steering.visible=t<.21;
-        legs.forEach((leg,i)=>{leg.visible=t>.24;leg.rotation.z=.5+(i?1:-1)*stride*.69;});
-        wheels.forEach(w=>w.rotation.z-=2.7*push);
-        meter.scale.x=.09+.68*ease(t,.78,1);
+        legs.forEach((leg,i)=>{leg.scale.y=ease(jump,.1,.6);leg.rotation.z=.5+(i?1:-1)*stride*.69;});
+        wheels.forEach((w,i)=>w.rotation.z=saved[i].rotation.z-2.7*push);
       });
     }
     if(n===8||n===9){
@@ -316,16 +247,7 @@ export function createShow(renderer,{roadster,colors,part,sphere,cube,tube}){
     }
     if(n===10){
       prohibition(true);
-      for(let i=-6;i<=6;i++)box(scene,red,i*1.2,.56,-1.98,.11,1.12,.12);
-      box(scene,ivory,0,1.14,-1.98,18,.15,.16);
-      update(t=>{
-        if(m.effect){
-          const f=ease(t,.42,.99);
-          car.position.x-=4.6*f;
-          wheels.forEach(w=>w.rotation.z+=f*10);
-          pilot.rotation.y=-2.51*f;
-        }
-      });
+      if(m.effect)update(t=>pilot.rotation.y=-2.51*ease(t,.27,.54)*(1-ease(t,.82,1)));
     }
     if(n===12){
       const plug=group();
@@ -341,31 +263,30 @@ export function createShow(renderer,{roadster,colors,part,sphere,cube,tube}){
       sparks(.46,1.45);
     }
   }
+  setup();
+  // These meshes reuse the board's materials and geometry. Detach only the
+  // temporary children, even when a race is aborted in the middle of a gag.
+  const steering=pilot.userData.steering;
   return {
-    draw(m,name,time,still=false){
-      if(!car)set(m);
-      const {width:w,height:h}=renderer.domElement;
-      if(overlay.width!==w||overlay.height!==h){overlay.width=w;overlay.height=h;}
-      const t=still ? .54 : time;
+    draw(t){
+      const blend=ease(t,0,.12)*(1-ease(t,.9,1));
+      const yaw=pilot.rotation.y;
+      scene.scale.setScalar(Math.max(.001,blend));
+      attached.scale.setScalar(Math.max(.001,blend));
       updates.forEach(fn=>fn(t));
-      const size=Math.max(1,1.77*h/w);
-      camera.aspect=w/h;
-      camera.fov=2*Math.atan(Math.tan(.276)*size)*180/Math.PI;
-      camera.updateProjectionMatrix();
-      const push=1.135-.094*ease(t,.14,.41)+.05*ease(t,.67,.95);
-      camera.position.set((4.36-1.72*t)*push,3.39-.54*t,9.21*push);
-      camera.lookAt(0,.88,0);
-      renderer.render(scene,camera);
-      captions(overlay,m,name,time,still);
+      pilot.rotation.y=T.MathUtils.lerp(yaw,pilot.rotation.y,blend);
+      pilot.rotation.z*=blend;
     },
     close(){
-      overlay.remove();document.body.classList.remove('showtime');
-      owned.forEach(x=>x.dispose());
-      car?.traverse(o=>{
-        if(o.geometry?.type==='TorusGeometry'||o.geometry?.type==='CircleGeometry')o.geometry.dispose();
-        if(o.material?.map){o.material.map.dispose();o.material.dispose();}
-        if(o.material?.transparent)o.material.dispose();
+      if(steering.parent!==pilot)pilot.add(steering);
+      pilot.position.copy(home);
+      pilot.rotation.z=0;
+      wheels.forEach((wheel,i)=>{
+        wheel.position.copy(saved[i].position);
+        wheel.scale.copy(saved[i].scale);
+        wheel.rotation.copy(saved[i].rotation);
       });
+      for(const child of mounts)child.parent.remove(child);
     }
   };
 }
