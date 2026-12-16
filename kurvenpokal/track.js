@@ -1,6 +1,7 @@
 import {markers,finish,moveDuration,sceneTime,arrivalTime} from './race.mjs';
 export const colors=['#ec3026','#25bca9','#ffd154','#4484dc','#282133','#fff4dc'];
 import {attachEvent,eventText} from './show.js';
+import {createRoadster,createFox,createWildlife,createCottage,createMountains,createAmbience,treeShapes} from './models.js';
 export {moveDuration};
 const T=window.THREE;
 const V=T.Vector3;
@@ -305,53 +306,6 @@ function part(group,geo,color,x,y,z,w,h,d){
   const mesh=new T.Mesh(geo,materials.get(color));
   mesh.position.set(x,y,z);mesh.scale.set(w,h,d);group.add(mesh);return mesh;
 }
-function driver(car,color){
-  const pilot=new T.Group();
-  car.userData.pilot=pilot;
-  pilot.position.set(-.65,1.22,0);car.add(pilot);
-  const ball=(...args)=>part(pilot,sphere,...args);
-  ball(color,0,.24,0,.28,.37,.31);
-  const head=new T.Group(),arms=[],brows=[];
-  head.position.y=.48;pilot.add(head);
-  const face=(c,x,y,z,...size)=>part(head,sphere,c,x,y-.48,z,...size);
-  face('#fff1ce',0,.77,0,.39,.39,.39);
-  face('#e69961',.22,.72,0,.26,.26,.32);
-  face('#4c2b21',0,.84,0,.408,.13,.405);
-  face(color,0,1.14,0,.36,.055,.086);
-  face('#ffbb7a',.49,.685,0,.086,.07,.07);
-  const mouth=face('#5f211f',.449,.595,0,.026,.02,.093);
-  const teeth=face('#fff7e2',.47,.611,0,.02,.024,.094);
-  teeth.visible=false;
-  car.userData.expression={head,arms,brows,mouth,teeth};
-  ball('#db3422',-.01,.437,0,.32,.094,.36);
-  const scarf=ball('#e43c29',-.51,.49,0,.53,.056,.112);
-  const steering=new T.Group();
-  pilot.userData.steering=steering;
-  steering.position.set(.409,.256,0);pilot.add(steering);
-  const rim=new T.Mesh(new T.TorusGeometry(.242,.029,8,32),materials.get('#17171c'));
-  rim.rotation.y=Math.PI/2;steering.add(rim);
-  part(steering,cube,'#dbd2bb',0,0,0,.05,.05,.48);
-  for(const side of [-1,1]){
-    face('#332a25',.344,.85,side*.18,.137,.16,.17);
-    face('#274354',.41,.857,side*.18,.098,.119,.133);
-    face('#fbf6db',.486,.90,side*.199,.03,.035,.038);
-    const brow=face('#321f1a',.438,1,side*.18,.044,.032,.141);
-    brow.visible=false;brows.push(brow);
-    const arm=new T.Group();
-    arm.position.set(.03,.25,.245*side);pilot.add(arm);
-    part(arm,sphere,color,.186,-.014,0,.24,.108,.107);
-    part(arm,sphere,'#ffd583',.342,-.014,0,.055,.116,.116);
-    part(arm,sphere,'#57301e',.435,-.014,0,.132,.134,.131);
-    part(arm,sphere,'#78432c',.407,.062,-side*.072,.082,.08,.08);
-    arms.push(arm);
-  }
-  return (time,bend)=>{
-    steering.rotation.x=.32*Math.sin(time*2.7)+bend*.52;
-    arms.forEach((arm,i)=>arm.rotation.z=(i?-1:1)*steering.rotation.x*.45);
-    pilot.rotation.y=.12*Math.sin(time*1.6)+bend*.28;
-    scarf.rotation.z=.13*Math.sin(time*7);
-  };
-}
 function woodland(scene,random,samples,clock,targets,fade,sites){
   const batches=new Map(),dummy=new T.Object3D();
   function add(shape,x,y,z,width,height,paint){
@@ -360,16 +314,7 @@ function woodland(scene,random,samples,clock,targets,fade,sites){
     dummy.rotation.y=random()*6.28;dummy.updateMatrix();
     batches.get(shape).push([dummy.matrix.clone(),new T.Color(paint).convertSRGBToLinear()]);
   }
-  const pine=new T.ConeGeometry(1,1,16,3),wood=new T.CylinderGeometry(.72,1,1,7);
-  const needles=pine.attributes.position;
-  for(let i=0;i<needles.count;i++){
-    const angle=Math.atan2(needles.getX(i),needles.getZ(i));
-    const scallop=Math.cos(angle*8);
-    const spread=1+.13*scallop;
-    needles.setXYZ(i,needles.getX(i)*spread,needles.getY(i)-.065*scallop*(.5-needles.getY(i)),needles.getZ(i)*spread);
-  }
-  pine.computeVertexNormals();
-  const leaf=new T.IcosahedronGeometry(1,1);
+  const {pine,leaf,bud,wood,ramp}=treeShapes();
   for(let i=0;i<2350;i++){
     const x=random()*123-61.5,z=random()*59-29.5;
     if(shoreline(x,z)<1.5||x< -37&&z>8)continue;
@@ -397,10 +342,10 @@ function woodland(scene,random,samples,clock,targets,fade,sites){
     if(x>30||x< -45&&z>10||samples.some(q=>(q.x-x)**2+(q.z-z)**2<11))continue;
     const blossom=random();
     const paint=blossom<.06?'#ffcd32':blossom<.12?'#fff5cd':blossom<.15?'#e77665':'#80a93d';
-    add(leaf,x,.095,z,.07+random()*.19,.14+random()*.21,paint);
+    add(bud,x,.095,z,.07+random()*.19,.14+random()*.21,paint);
   }
   for(const [geo,items] of batches){
-    const material=new T.MeshLambertMaterial({transparent:true});
+    const material=new T.MeshToonMaterial({transparent:true,vertexColors:true,gradientMap:ramp});
     material.onBeforeCompile=shader=>{
       shader.uniforms.uTime=clock;
       shader.uniforms.uTargets={value:targets};
@@ -434,29 +379,6 @@ function woodland(scene,random,samples,clock,targets,fade,sites){
     items.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color);});
     mesh.receiveShadow=true;scene.add(mesh);
   }
-}
-function fox(scene,x,z,side){
-  const animal=new T.Group();scene.add(animal);animal.position.set(x,0,z);animal.rotation.y=side;
-  const orange='#e6631f',white='#ffedcd',black='#221d19';
-  part(animal,sphere,orange,0,.5,0,.47,.29,.26);
-  const tail=new T.Group();tail.position.set(-.28,.51,0);animal.add(tail);
-  part(tail,sphere,orange,-.4,0,0,.48,.17,.17);
-  part(tail,sphere,white,-.77,0,0,.17,.124,.124);
-  const head=new T.Group();animal.add(head);head.position.set(.32,.85,0);
-  part(head,sphere,orange,0,0,0,.34,.33,.365);
-  part(head,sphere,white,.23,-.09,0,.233,.15,.25);
-  part(head,sphere,black,.44,-.049,0,.062,.054,.071);
-  for(const s of [-1,1]){
-    part(head,new T.ConeGeometry(.15,.36,5),orange,-.09,.324,.208*s,1,1,1).rotation.x=.29*s;
-    part(head,sphere,black,.274,.056,.177*s,.045,.066,.045);
-    for(const a of [-1,1])part(animal,tube,black,a*.265,.225,s*.14,.065,.396,.065);
-  }
-  return t=>{
-    head.rotation.y=.48*Math.sin(t*1.8+x);
-    head.rotation.z=.18*Math.cos(t*2.1+z);
-    tail.rotation.z=-.42+.32*Math.sin(t*3+x);
-    animal.position.y=ground(x,z)+Math.max(0,Math.sin(t*2+x)-.87)*2.1;
-  };
 }
 function makeDice(scene){
   const box=new T.BoxGeometry(1,1,1,10,10,10);
@@ -605,83 +527,6 @@ function mapView(samples){
   };
 }
 
-function roadster(color,seat){
-  const car=new T.Group(),chrome='#e1ddd2',rubber='#17171c';
-  const oval=(...args)=>part(car,sphere,...args);
-  oval(color,0,.65,0,1.92,.52,.79);
-  oval(color,.85,.93,0,1.02,.47,.55);
-  oval('#432621',-.53,1.06,0,.68,.26,.56);
-  oval('#a4532e',-.97,1.19,0,.19,.38,.48);
-  oval(chrome,1.81,.85,0,.14,.45,.46);
-  oval(rubber,1.91,.85,0,.07,.37,.38);
-  for(let i=-3;i<=3;i++)part(car,cube,chrome,1.98,.86,i*.084,.02,.53,.024);
-  part(car,cube,chrome,1.98,.41,0,.12,.1,1.71);
-  part(car,cube,'#9ccdd3',.05,1.42,0,.05,.44,1.04).rotation.z=.21;
-  part(car,cube,chrome,0,1.65,0,.07,.05,1.1);
-  const wheels=[];
-  for(const side of [-1,1]){
-    oval(chrome,1.62,1.04,side*.65,.22,.21,.21);
-    oval('#fff1ab',1.78,1.05,side*.65,.09,.16,.16);
-    part(car,cube,chrome,0,.37,side*.85,2.4,.09,.29);
-    for(const x of [-1.18,1.18]){
-      oval(color,x,.89,side*.83,.71,.22,.34);
-      const wheel=new T.Group();wheel.position.set(x,.47,side*.9);car.add(wheel);wheels.push(wheel);
-      for(const [paint,r,depth] of [[rubber,.47,.31],[chrome,.337,.33],[color,.26,.35],[chrome,.135,.38]]){
-        part(wheel,tube,paint,0,0,0,r,depth,r).rotation.x=Math.PI/2;
-      }
-      for(let j=0;j<5;j++)part(wheel,cube,chrome,0,0,side*.181,.48,.025,.02).rotation.z=j*Math.PI/5;
-    }
-  }
-  for(let i=0;i<8;i++){
-    for(const side of [-1,1])part(car,cube,'#352f27',.35+i*.113,1.08,side*.54,.044,.23,.04).rotation.z=-.22;
-  }
-  const leather=part(car,tube,'#392c22',-.16,1.37,.23,.22,.035,.22);
-  leather.rotation.z=1.1;
-  for(const side of [-1,1]){
-    part(car,cube,chrome,.05,1.43,side*.53,.04,.48,.04).rotation.z=.21;
-    oval(chrome,.11,1.38,side*.72,.085,.103,.15);
-    oval('#cb2c19',-1.78,.74,side*.36,.095,.08,.105);
-  }
-  const badge=document.createElement('canvas');badge.width=badge.height=128;
-  const brush=badge.getContext('2d');brush.fillStyle='#fff3d4';brush.fillRect(0,0,128,128);
-  brush.fillStyle='#18221f';brush.font='italic 900 94px sans-serif';brush.textAlign='center';brush.fillText(seat+1,64,97);
-  const number=new T.Mesh(new T.CircleGeometry(.29,32),new T.MeshBasicMaterial({map:new T.CanvasTexture(badge)}));
-  number.position.set(.84,1.405,0);number.rotation.x=-Math.PI/2;car.add(number);
-  const shade=oval('#382d24',0,.024,0,2.12,.02,1.13);
-  shade.material=shade.material.clone();shade.material.transparent=true;shade.material.opacity=.32;
-  car.scale.setScalar(.68);
-  car.userData={wheels,seat};car.userData.animate=driver(car,color);return car;
-}
-function wildlife(scene,x,z,deer){
-  const body=new T.Group(),head=new T.Group();
-  scene.add(body);body.add(head);
-  body.position.set(x,ground(x,z),z);
-  body.rotation.y=x;
-  const fur=deer?'#aa5725':'#ece0bf';
-  const leg=deer?.89:.28;
-  part(body,sphere,fur,0,leg+.2,0,.62,.35,.32);
-  part(body,sphere,'#fff6dc',-.57,leg+.39,0,.155,.14,.132);
-  head.position.set(.45,leg+.39,0);
-  part(head,sphere,fur,.09,.16,0,.215,.37,.19).rotation.z=-.42;
-  part(head,sphere,fur,.27,.39,0,.31,.23,.22);
-  part(head,sphere,'#281b1a',.57,.36,0,.075,.058,.064);
-  for(const s of [-1,1]){
-    part(head,sphere,fur,.17,deer?.59:.77,.14*s,.078,deer?.14:.29,.069).rotation.x=.32*s;
-    part(head,sphere,'#211d1a',.38,.445,.187*s,.042,.053,.042);
-    for(const a of [-1,1])part(body,tube,fur,a*.36,leg/2,s*.17,.075,leg+.14,.075);
-    if(deer){
-      part(head,tube,'#704125',.04,.78,s*.16,.033,.52,.033).rotation.z=.34;
-      part(head,tube,'#704125',.09,.86,s*.16,.025,.25,.025).rotation.z=-.52;
-      for(let j=0;j<4;j++)part(body,sphere,'#ffecbc',-.36+j*.18,leg+.34,.273*s,.044,.043,.043);
-    }
-  }
-  return time=>{
-    head.rotation.z=deer?-.74+.72*Math.cos(time*1.6+x):.17*Math.sin(time*4);
-    head.rotation.y=.48*Math.sin(time+z);
-    if(!deer)body.position.y=ground(x,z)+Math.max(0,Math.sin(time*4+x)-.53)*.92;
-  };
-}
-
 function finishArea(scene,cars){
   const stage=new T.Group();scene.add(stage);
   const slots=[0,-1,1,-2,2,-3];
@@ -814,13 +659,7 @@ export function attachTrack(canvas,settings){
   const view=controls(canvas,focus);
   makeRoad(scene);
   river(scene,clock);
-  const cone=new T.ConeGeometry(1,1,9);
-  for(let i=0;i<52;i++){
-    const angle=i*2*Math.PI/52,h=7+random()*19;
-    const mountain=part(scene,cone,'#415d68',Math.cos(angle)*105,h/2-5,Math.sin(angle)*85,18,h,17);
-    mountain.material=new T.MeshLambertMaterial({color:new T.Color('#749793').convertSRGBToLinear(),flatShading:true});
-    part(scene,cone,'#e1e6dc',mountain.position.x,h*.88-5,mountain.position.z,4.6,h*.25,4.35);
-  }
+  scene.add(createMountains(random));
   for(const z of [10.5,17.7]){
     part(scene,cube,'#dbd6bc',-42,2,z,.24,4,.24);
     for(let i=0;i<12;i++){
@@ -847,29 +686,21 @@ export function attachTrack(canvas,settings){
   for(let i=0;i<3000&&animals.length<30;i++){
     const x=random()*117-58,z=random()*56-28;
     if(!reserve(x,z,animals.length<14?6.6:4.85,1.67))continue;
-    animals.push(animals.length%3===0?fox(scene,x,z,random()*6.28):wildlife(scene,x,z,animals.length%3===1));
+    animals.push(animals.length%3===0?createFox(scene,x,z,random()*6.28,ground):createWildlife(scene,x,z,animals.length%3===1,ground));
   }
   const targets=Array.from({length:4},()=>new V());
   woodland(scene,random,samples,clock,targets,fade,sites);
   const rollDice=makeDice(scene);
+  const chimneys=[];
   for(const [index,[x,z]] of cottages.entries()){
-    const start=scene.children.length;
-    part(scene,cube,'#9f856d',x,-.38,z,4.12,.84,2.72);
-    part(scene,cube,['#f7d399','#f7eed1','#e6a674'][index%3],x,1,z,4,2,2.6);
-    part(scene,cube,'#64372a',x,.77,z+1.32,.7,1.54,.08);
-    part(scene,cube,'#96523e',x+1.3,2.91,z-.42,.48,1.5,.46);
-    part(scene,cube,'#4e342e',x+1.3,3.68,z-.42,.62,.18,.61);
-    for(const side of [-1,1]){
-      part(scene,cube,index%2?'#b34c31':'#3e6775',x,2.55,z+side*.77,4.6,.24,2).rotation.x=side*.57;
-      part(scene,cube,'#245467',x+side,1,z+1.31,.75,.9,.05);
-      part(scene,cube,'#fff0c1',x+side,1,z+1.36,.06,.92,.05);
-      part(scene,cube,'#fff0c1',x+side,1,z+1.36,.76,.06,.05);
-      part(scene,cube,'#88482d',x+side,.51,z+1.4,.95,.18,.22);
-    }
-    for(const obj of scene.children.slice(start))obj.position.y+=ground(x,z);
+    const house=createCottage(index);
+    const y=Math.max(.01,ground(x,z));
+    house.position.set(x,y,z);
+    scene.add(house);
+    chimneys.push([x+1.3,y+3.85,z-.42]);
   }
   // Check rigid scenery separately from the instanced trees.
-  const scenery=scene.children.filter(obj=>obj.visible&&obj.isMesh&&!obj.isInstancedMesh&&obj!==board&&obj.position.y>0&&obj.position.length()<75);
+  const scenery=scene.children.filter(obj=>obj.visible&&(obj.isMesh||obj.isGroup&&obj.children[0]?.isMesh)&&!obj.isInstancedMesh&&obj!==board&&obj.position.y>0&&obj.position.length()<75);
   const sight=new T.Line3(),nearest=new V();
   const bounds=scenery.map(obj=>{
     obj.updateMatrixWorld();
@@ -888,14 +719,16 @@ export function attachTrack(canvas,settings){
         (!sightRay.intersectBox(box,nearest)||nearest.distanceToSquared(sight.start)>length));
     });
   }
-  const cars=colors.map(roadster);scene.add(...cars);
+  const cars=colors.map(createRoadster);scene.add(...cars);
   const celebrate=finishArea(scene,cars);
+  const ambience=createAmbience(scene,{ground,random,chimneys,clear:(x,z)=>shoreline(x,z)>1.2&&!(x< -37&&z>7)&&
+    !routeSamples.some(p=>(p.x-x)**2+(p.z-z)**2<14.5)&&!sites.slice(0,cottages.length).some(([cx,cz,r])=>(cx-x)**2+(cz-z)**2<r*r)});
 
   const pump=fuelStop(scene);
   const indicator=new T.Mesh(new T.RingGeometry(1.49,1.56,56),new T.MeshBasicMaterial({color:0xffda73,transparent:true,opacity:.85}));
   indicator.rotation.x=-Math.PI/2;
   scene.add(indicator);
-  scene.traverse(obj=>{if(obj.isMesh&&obj!==board&&!obj.material.transparent)obj.castShadow=true;});
+  scene.traverse(obj=>{if(obj.isMesh&&obj!==board&&!obj.material.transparent&&!obj.userData.ink)obj.castShadow=true;});
   let players=[],move=null,overview=false,activeSeat=0;
   const reduced={get matches(){return !settings.motion;}};
   const begin=performance.now();
@@ -1053,6 +886,8 @@ export function attachTrack(canvas,settings){
     indicator.rotateX(-Math.PI/2);
     indicator.scale.setScalar(overview?1.95:1+.05*Math.sin(clock.value*4));
     drawMap(cars,selected);
+    const driving=!!move&&!reduced.matches&&t>0&&t<1&&move.from!==move.landed;
+    ambience(clock.value,players.length&&!reduced.matches&&!onField?selected:null,driving);
     const dice=rollDice(move,age,selected);
     const target=selected.position.clone();
     if(!players.length)target.z+=1;

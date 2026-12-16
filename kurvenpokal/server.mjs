@@ -20,7 +20,7 @@ const store = {
   }
 };
 const files = {'/icon.svg':['icon.svg','image/svg+xml'],'/manifest.webmanifest':['manifest.webmanifest','application/manifest+json'],'/three.min.js':['three.min.js','text/javascript'],'/':['index.html','text/html'], '/style.css':['style.css','text/css'],
-  '/client.js':['client.js','text/javascript'], '/throw.mjs':['throw.mjs','text/javascript'],'/show.js':['show.js','text/javascript'],'/track.js':['track.js','text/javascript'], '/race.mjs':['race.mjs','text/javascript']};
+  '/client.js':['client.js','text/javascript'], '/throw.mjs':['throw.mjs','text/javascript'],'/show.js':['show.js','text/javascript'],'/track.js':['track.js','text/javascript'], '/models.js':['models.js','text/javascript'], '/race.mjs':['race.mjs','text/javascript']};
 createServer(async (req,res)=>{
   try {
     const url = new URL(req.url,'http://localhost');

@@ -1,4 +1,5 @@
 // Event props share the live car’s coordinate system and the board’s lighting.
+import {createCritter} from './models.js';
 const T=window.THREE;
 const teal='#102e34',ivory='#fff4d8',gold='#ffd04c',red='#e4402d';
 const ease=(t,a,b)=>T.MathUtils.smoothstep(t,a,b);
@@ -202,26 +203,10 @@ export function attachEvent(m,car,{colors,part,sphere,cube,tube}){
     }
     if(n===8||n===9){
       const deer=n===9,goat=n===8&&m.effect<0,cow=n===8&&!m.effect;
-      const fur=deer?'#ba602d':cow||goat?ivory:'#975334';
+      const model=createCritter(deer?'deer':goat?'goat':cow?'cow':'marmot');
       const critter=group();
-      oval(critter,fur,0,.72,0,.64,.53,.43);
-      oval(critter,fur,-.26,1.36,0,.55,.49,.5);
-      oval(critter,cow?'#ffac98':'#f1bc7d',-.4,1.18,.37,.38,.23,.21);
-      for(const s of [-1,1]){
-        oval(critter,teal,-.41+s*.15,1.21,.56,.045,.036,.03);
-        oval(critter,teal,-.28+s*.23,1.48,.438,.065,.09,.06);
-        oval(critter,fur,-.27+s*.42,1.73,0,.136,.25,.1).rotation.z=-s*.65;
-        if(deer||goat||cow){
-          cylinder(critter,'#6b3924',-.26+s*.22,1.98,0,.053,deer ? .74:.46,.057).rotation.z=-s*.35;
-          if(deer)cylinder(critter,'#6b3924',-.26+s*.42,2.11,0,.046,.33,.045).rotation.z=-s*.96;
-        }
-        for(const z of [-.22,.22])oval(critter,fur,s*.32,.28,z,.12,.32,.115);
-        if(cow)oval(critter,teal,.16,.85,s*.39,.27,.22,.059);
-        if(!deer&&!cow&&!goat){
-          const paw=oval(critter,fur,s*.56,1,0,.15,.38,.13);
-          update(t=>paw.rotation.z=s*(1.28+.86*Math.sin(t*45)));
-        }
-      }
+      critter.add(model.root);
+      model.paws.forEach((paw,i)=>update(t=>paw.rotation.z=(i?1:-1)*(1.28+.86*Math.sin(t*45))));
       if(goat){
         box(critter,ivory,-.45,.76,.53,.57,.53,.05);
         box(critter,teal,-.45,.76,.57,.084,.33,.04);
