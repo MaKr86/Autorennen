@@ -45,3 +45,9 @@ test('Holzwürfel klingen bei einem bis drei Würfeln an jedem Kontakt und laufe
     }
   }
 });
+test('Auch einzelne Würfel variieren Flugbahn und Wurfhöhe bei gleichen Augen',()=>{
+  const throws=Array.from({length:64},(_,i)=>planThrow([5],i,0)[0]);
+  assert.equal(new Set(throws.map(p=>p.sweep)).size,4);
+  assert.ok(throws.some(p=>p.height<2)&&throws.some(p=>p.height>3));
+  assert.ok(throws.some(p=>p.rollAxis<0)&&throws.some(p=>p.rollAxis>0));
+});

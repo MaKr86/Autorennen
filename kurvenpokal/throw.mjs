@@ -1,7 +1,9 @@
 // One throw plan drives both the rigid dice and the impact sounds. The server
 // has already determined the faces. This generator only varies the performance.
 function randomSource(seed){
-  let x=seed|0;
+  // Mix adjacent turns before choosing the style, including one-die rerolls.
+  let x=Math.imul(seed^(seed>>>16),0x45d9f3b);
+  x=Math.imul(x^(x>>>16),0x45d9f3b);
   return ()=>{
     x=(Math.imul(x,1664525)+1013904223)|0;
     return (x>>>0)/4294967296;
@@ -9,22 +11,29 @@ function randomSource(seed){
 }
 export function planThrow(dice,version,seat){
   const random=randomSource(dice.reduce((n,d)=>Math.imul(n,31)+d,version*7+seat));
+  // Shared throw styles: a low skid, an arc from either side or a high toss.
+  const style=Math.floor(random()*4);
+  const sweep=[0,-1.14,1.14,.28][style];
+  const slope=(random()-.5)*.54;
   const shift=random()*.76-.38;
-  const forward=2.92+random()*.43;
+  const forward=3.05+random()*.34;
   const lead=random()<.5?1:-1;
   const stagger=random()<.5?1:-1;
   return dice.map((value,i)=>{
     const lane=i-(dice.length-1)/2;
-    const across=lane*1.41+shift;
-    const along=forward+(i%2?1:-1)*stagger*(.22+.24*random())+.21*(random()-.5);
-    const start=.036*(lead>0?i:dice.length-1-i)+.018*random();
-    const hits=[start+.305+.081*random()];
-    let gap=.236+.076*random();
+    const across=lane*1.44+shift;
+    const along=forward+lane*slope+(i%2?1:-1)*stagger*(.22+.24*random())+.21*(random()-.5);
+    const start=(style===3?.014:.036)*(lead>0?i:dice.length-1-i)+.018*random();
+    const hits=[start+[.25,.31,.31,.359][style]+.046*random()];
+    let gap=(style===0?.19:.239)+.058*random();
     for(let j=0;j<4;j++){
       hits.push(hits.at(-1)+gap);
       gap*=.55+.10*random();
     }
-    return {start,hits,along,across,sideDrift:random()*.48-.24,
+    return {start,hits,along,across,sweep,
+      height:[1.55,2.38,2.38,3.05][style]+random()*.24,
+      travel:1.75+random()*1.28,rollAxis:(random()<.5?-1:1)*(.35+random()*.78),
+      sideDrift:random()*.48-.24,
       yaw:random()*Math.PI,spin:(random()<.5?1:-1)*(1+random()*1.25),
       pitch:.92+.16*random(),seed:Math.floor(random()*4294967296)};
   });

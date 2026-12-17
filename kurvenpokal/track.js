@@ -507,19 +507,19 @@ function makeDice(scene){
       const {start,hits,spin,yaw}=plan;
       const t=T.MathUtils.clamp((time-start)/(hits.at(-1)-start),0,1);
       const flight=T.MathUtils.clamp((time-start)/(hits[0]-start),0,1);
-      let hop=2.9*(1-flight*flight);
+      let hop=plan.height*(1-flight*flight);
       for(let j=1;j<hits.length;j++){
         if(time>=hits[j-1]&&time<hits[j]){
-          hop=19*(time-hits[j-1])*(hits[j]-time);
+          hop=plan.height/(hits[0]-start)**2*(time-hits[j-1])*(hits[j]-time);
         }
       }
       const size=.94*Math.min(1,(1650-age)/170);
       const [rx,rz]=angles[value];
       const turns=(1-t)**2*2*Math.PI*spin;
-      die.rotation.set(rx+turns,yaw+turns*.27,rz+turns*.74,'YXZ');
+      die.rotation.set(rx+turns,yaw+turns*.27,rz+turns*plan.rollAxis,'YXZ');
       die.scale.setScalar(size);
-      const along=plan.along-3.1*(1-t)**3;
-      const across=plan.across+plan.sideDrift*Math.sin(t*Math.PI)-car.userData.lane*.78;
+      const along=plan.along-plan.travel*(1-t)**2;
+      const across=plan.across+plan.sweep*(1-t)**2+plan.sideDrift*Math.sin(t*Math.PI)-car.userData.lane*.78;
       die.position.copy(car.position).add(new V(along,0,across).applyAxisAngle(new V(0,1,0),car.rotation.y));
       const station=T.MathUtils.clamp(car.userData.station+along/3.32,0,finish);
       const {x,z}=die.position;
@@ -822,7 +822,7 @@ export function attachTrack(canvas,settings){
   const panel=document.querySelector('.panel');
   const header=document.querySelector('header');
   const mobile=matchMedia('(max-width:740px),(max-height:530px)');
-  let previousFrame=0,dirty=true;
+  let previousFrame=0,dirty=true,panelTop;
   new ResizeObserver(()=>{dirty=true;}).observe(panel);
   let show=null;
   const pit=document.getElementById('pit');
@@ -884,7 +884,10 @@ export function attachTrack(canvas,settings){
     const panelRect=panel.getBoundingClientRect();
     const right=portrait?w:panelRect.left;
     const top=header.offsetHeight;
-    const bottom=portrait?panelRect.top:mobile.matches&& !overview?h-56:h;
+    // A mobile results panel shrinks when the dice readout is hidden.
+    // Keep its previous inset until the physical dice have left the road.
+    if(resized||!panelTop||!move||now-move.start>=1650)panelTop=panelRect.top;
+    const bottom=portrait?panelTop:mobile.matches&& !overview?h-56:h;
     const available=Math.max(120,bottom-top);
     const centerY=top+available*.5;
     const elapsed=(now-begin)/1000;
@@ -953,7 +956,7 @@ export function attachTrack(canvas,settings){
       car.rotation.y=-Math.atan2(d.z,d.x)+swerve*.31;
     });
     celebrate(seated,move,t,clock.value,age);
-    const selected=cars[move&&age<moveDuration(move)+450?move.seat:activeSeat]||cars[0];
+    const selected=cars[move&&age<moveDuration(move)?move.seat:activeSeat]||cars[0];
     if(onField){
       if(!show){
         show=attachEvent(move,selected,{colors,part,sphere,cube,tube});
@@ -977,25 +980,17 @@ export function attachTrack(canvas,settings){
     const dice=rollDice(move,age,selected);
     const target=selected.position.clone();
     if(!players.length)target.z+=1;
-    const offset=new V(7,4.1,7.7).multiplyScalar(portrait?1.52:1.13);
-    if(move&&t>0&&t<1&&move.from!==move.landed&&!view.touched&&!mobile.matches){
-      const car=cars[move.seat],angle=-car.rotation.y;
-      const chase=new V(-Math.cos(angle)*8-Math.sin(angle)*3,4,-Math.sin(angle)*8+Math.cos(angle)*3);
-      offset.lerp(chase,Math.sin(t*Math.PI)**2);
-      offset.y+=Math.sin(t*Math.PI)*2;
-    }
-    if(target.x< -46&&target.z<19)offset.set(5,5,10).multiplyScalar(portrait?1.55:1.04);
+    const offset=new V(7,7.8,7.7).multiplyScalar(portrait?1.52:1.13);
+    if(target.x< -46&&target.z<19)offset.set(5,8,10).multiplyScalar(portrait?1.55:1.04);
     const atPodium=seated[selected.userData.seat]?.position===finish&&selected.position.x< -47&&selected.position.z>20;
     if(atPodium){
       target.set(-55,1.2,23);
       offset.set(.6,6.3,14).multiplyScalar(portrait?1.85:1.26);
     }
-    if(age<1650){
-      offset.y+=3;
-      // Aim between the car and the actual landing cluster, including lateral drift.
-      const spread=move.throwPlan;
-      const center=spread.reduce((v,p)=>v.add(new V(p.along,.6,p.across-selected.userData.lane*.78)),new V());
-      target.add(center.multiplyScalar(.51/spread.length).applyAxisAngle(new V(0,1,0),selected.rotation.y));
+    // Frame the road ahead before the throw. No dice-dependent camera changes.
+    if(players.length&&!atPodium){
+      target.y=deck(selected.userData.station,target.x,target.z)+.68;
+      target.add(new V(1.28,0,-selected.userData.lane*.38).applyAxisAngle(new V(0,1,0),selected.rotation.y));
     }
     if(mobile.matches&&!(selected.userData.station>56&&selected.userData.station<62)){
       offset.y=Math.max(offset.y,portrait?10:7);
@@ -1009,15 +1004,9 @@ export function attachTrack(canvas,settings){
     }
     offset.applyAxisAngle(new V(0,1,0),view.yaw).multiplyScalar(view.zoom);
     offset.y*=view.tilt;
-    if(age<1650&&!overview&&!view.pan){
-      const throwWidth=move.dice.length===3?8.05:7.25;
-      const minimum=Math.max(throwWidth*h/right,6.2*h/available)/(2*Math.tan(camera.fov*Math.PI/360));
-      const length=Math.max(minimum,offset.length());
-      // A steeper view separates the top faces, except beneath the viaduct.
-      if(selected.userData.station<56||selected.userData.station>62){
-        offset.y=Math.max(offset.y,Math.hypot(offset.x,offset.z)*1.46);
-      }
-      offset.setLength(length);
+    if(players.length&&!view.pan&&!overview&&!view.touched&&!atPodium){
+      const minimum=Math.max(7.7*h/right,6.1*h/available)/(2*Math.tan(camera.fov*Math.PI/360));
+      if(offset.length()<minimum)offset.setLength(minimum);
     }
     const destination=target.clone().add(offset);
     if(overview){
@@ -1026,15 +1015,15 @@ export function attachTrack(canvas,settings){
       const height=portrait?134:68;
       const distance=Math.max(width*h/right,height*h/available)/(2*Math.tan(camera.fov*Math.PI/360));
       destination.set(0,distance,.01);
-    }else if(!reduced.matches&&!move&&!view.touched&&elapsed<4.2){
+    }else if(!reduced.matches&&!players.length&&!view.touched&&elapsed<4.2){
       const f=1-Math.pow(1-elapsed/4.2,3);
       target.lerp(new V(23,0,-4),1-f);
       destination.lerp(new V(35,68,46),1-f);
     }
-    const ease=reduced.matches||overview||elapsed<.2||eye.distanceTo(destination)>45||atPodium&&t===1?1:age<1650?.31:.14;
+    const ease=reduced.matches||overview||elapsed<.2||eye.distanceTo(destination)>45||atPodium&&t===1?1:.14;
     eye.sub(focus).lerp(offset,ease);
     focus.lerp(target,ease);
-    if(overview||(!view.touched&&!move&&elapsed<4.2&&!reduced.matches)){
+    if(overview||(!view.touched&&!players.length&&elapsed<4.2&&!reduced.matches)){
       eye.copy(destination);
     }else{
       eye.add(focus);

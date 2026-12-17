@@ -1,4 +1,5 @@
 // Event props share the live car’s coordinate system and the board’s lighting.
+import {sceneTime} from './race.mjs';
 import {createCritter} from './models.js';
 const T=window.THREE;
 const teal='#102e34',ivory='#fff4d8',gold='#ffd04c',red='#e4402d';
@@ -103,6 +104,126 @@ export function attachEvent(m,car,{colors,part,sphere,cube,tube}){
           star.position.set(x+Math.sin(a)*u*1.6,y+Math.cos(a)*u*1.23,.26);
           star.rotation.z=-a;star.scale.y=.35*(1-u);
         });
+      }
+    }
+    // Second beat: a physical payoff after the driver's first reaction.
+    if(n===1){
+      const spare=group(attached);
+      spin(spare,'#232532',0,0,0,.49,.3);
+      spin(spare,ivory,0,0,.15,.34,.03);
+      spin(spare,paint,0,0,.18,.27,.04);
+      spin(spare,'#bccad1',0,0,.21,.115,.06);
+      for(let j=0;j<6;j++){
+        const a=tau*j/6;
+        spin(spare,teal,.195*Math.cos(a),.195*Math.sin(a),.208,.034,.02);
+      }
+      update(t=>{
+        const u=ease(t,.47,.86);
+        spare.visible=u>0&&t<.96;
+        spare.position.set(4.5-3.32*u,.49+1.23*Math.abs(Math.sin(u*Math.PI*2))*(1-u),1.42-.43*ease(t,.81,.94));
+        spare.rotation.z=u*7;
+        spare.scale.setScalar(1-ease(t,.89,.96));
+      });
+    }
+    if(n===2||n===11){
+      const stamp=group(attached);
+      cylinder(stamp,red,0,0,0,.39,.13,.39);
+      cylinder(stamp,teal,0,.24,0,.1,.4,.1);
+      oval(stamp,'#98502b',0,.47,0,.25,.16,.25);
+      update(t=>{
+        const hit=ease(t,.64,.71)*(1-ease(t,.72,.84));
+        stamp.visible=t>.51&&t<.86;
+        stamp.position.set(.56,3.54-1.63*hit,1.14);
+        stamp.rotation.z=.38*(1-hit);
+        stamp.scale.setScalar(ease(t,.51,.61)*(1-ease(t,.77,.86)));
+        car.position.y-=.088*hit;
+      });
+    }
+    if(n===3||n===5||n===12){
+      // Bolts and washers pop out of the bonnet, then bounce away.
+      for(let i=0;i<6;i++){
+        const nut=group(attached);
+        spin(nut,i%2?gold:'#c2d2d7',0,0,0,.116,.08);
+        spin(nut,teal,0,0,.043,.053,.012);
+        if(i%2)box(nut,'#848f9b',0,-.14,0,.084,.23,.08);
+        update(t=>{
+          const u=ease(t,.42+i*.028,.86+i*.023);
+          nut.visible=u>0&&u<1;
+          const fall=Math.min(1,u/.69);
+          nut.position.set(1.02+((i%3)-.72)*u*1.68,1.43-1.27*fall+1.51*Math.sin(fall*Math.PI)+
+            (u>.69?.36*Math.sin((u-.69)/.31*Math.PI):0),.44+u*(.74+.12*i));
+          nut.rotation.set(3*u,i+u*7,12*u);
+          nut.scale.setScalar(1-ease(u,.86,1));
+        });
+      }
+    }
+    if(n===4||n===7||n===8&&m.effect>0){
+      const prize=group(attached);
+      if(n===7){
+        cylinder(prize,ivory,0,.7,0,.035,1.64,.035);
+        for(let i=0;i<5;i++)for(let j=0;j<3;j++)
+          box(prize,(i+j)%2?ivory:teal,.11+i*.21,1.42-j*.21,0,.21,.21,.05);
+      }else{
+        box(prize,teal,0,0,0,.66,.2,.48);
+        cylinder(prize,gold,0,.29,0,.095,.46,.095);
+        oval(prize,gold,0,.68,0,.39,.42,.39);
+        cylinder(prize,ivory,0,.9,0,.36,.065,.36);
+        for(const side of [-1,1]){
+          spin(prize,gold,.4*side,.69,0,.216,.13);
+          spin(prize,'#ad621a',.4*side,.69,.07,.131,.025);
+        }
+      }
+      update(t=>{
+        const lift=ease(t,.47,.66)*(1-ease(t,.83,.97));
+        prize.scale.setScalar(lift);
+        prize.position.set(n===7?.65:1.04,1.3+.64*lift+.1*Math.sin(t*35),.32);
+        prize.rotation.y=n===7?.45*Math.sin(t*32):tau*ease(t,.52,.79);
+      });
+    }
+    if(n===6||n===9){
+      // Dizzy stars orbit the helmet after the sign spins or the deer jumps.
+      const orbit=group(attached,-.65,2.62,0);
+      for(let i=0;i<4;i++){
+        const star=group(orbit,Math.cos(i*1.57)*.86,0,Math.sin(i*1.57)*.86);
+        for(let j=0;j<3;j++)box(star,j?gold:ivory,0,0,0,.35,.091,.087).rotation.z=j*Math.PI/3;
+      }
+      update(t=>{
+        orbit.scale.setScalar(ease(t,.52,.64)*(1-ease(t,.85,.98)));
+        orbit.rotation.set(.16,t*19,.11*Math.sin(t*26));
+      });
+    }
+    if(n===8&&m.effect<=0){
+      const prop=group(attached);
+      if(m.effect<0){
+        // A trail of torn race-number paper follows the escaping goat.
+        for(let j=0;j<9;j++){
+          const scrap=box(prop,ivory,0,0,0,.14,.1,.023);
+          update(t=>{
+            const u=ease(t,.54+j*.018,.84+j*.017);
+            scrap.visible=u>0&&u<1;
+            scrap.position.set(2.4-u*2.7,.86+Math.sin(u*Math.PI)*(1+j%3*.42),.82+.13*j);
+            scrap.rotation.set(j,t*34,u*12);
+          });
+        }
+      }else{
+        box(prop,teal,0,0,0,.83,.53,.42);
+        box(prop,ivory,0,.34,0,.44,.18,.29);
+        spin(prop,'#889ca6',0,0,.23,.21,.17);
+        spin(prop,teal,0,0,.32,.15,.035);
+        const flash=oval(prop,ivory,0,.39,.22,1,1,1);
+        update(t=>{
+          prop.position.set(1.45,1.79,1.23);
+          prop.rotation.y=-.63;
+          prop.scale.setScalar(ease(t,.45,.59)*(1-ease(t,.79,.9)));
+          flash.scale.setScalar(.54*Math.exp(-(((t-.737)/.018)**2)));
+        });
+      }
+    }
+    if(n===10){
+      for(let i=0;i<3;i++){
+        const arrow=group(attached,.6-i*.65,1.25,1.15);
+        for(const s of [-1,1])box(arrow,gold,0,s*.14,0,.12,.43,.09).rotation.z=-s*.75;
+        update(t=>arrow.scale.setScalar(ease(t,.46+i*.055,.56+i*.055)*(1-ease(t,.82,.96))*(1+.17*Math.sin(30*t-i))));
       }
     }
     if(n===1){
@@ -354,11 +475,11 @@ export function attachEvent(m,car,{colors,part,sphere,cube,tube}){
 
 // Generate the same short sound effects at 24 kHz for all players.
 export function sceneAudio(m){
-  const rate=24000,out=new Float32Array(rate*5.2);
+  const rate=24000,out=new Float32Array(rate*sceneTime/1000);
   function cue(at,hz,end,seconds,volume,noise=0,wobble=0){
     let phase=0;
     for(let i=0;i<seconds*rate;i++){
-      const index=Math.round(at*rate)+i;
+      const index=Math.round(at*sceneTime/5200*rate)+i;
       if(index>=out.length)break;
       const t=i/rate,u=t/seconds;
       phase+=tau/rate*(hz+(end-hz)*u+wobble*Math.sin(t*46));
@@ -410,5 +531,9 @@ export function sceneAudio(m){
   }
   if(n===9){cue(1.32,242,104,.5,.122);cue(1.86,390,1160,.84,.098);cue(3.91,187,49,.31,.138,.26);}
   if(n===10)for(let i=0;i<4;i++)cue(1.18+i*.67,724,724,.33,.079);
+  if(n===1)for(const t of [3.45,4.46])cue(t,153,58,.21,.134,.21);
+  if(n===2||n===11)cue(3.69,133,40,.22,.155,.39);
+  if(n===3||n===5||n===12)for(let j=0;j<6;j++)cue(3.56+j*.13,1210+j*119,892,.13,.042);
+  if(n===6||n===9)for(let j=0;j<5;j++)cue(3.22+j*.17,680+j*72,850+j*72,.17,.047);
   return out;
 }

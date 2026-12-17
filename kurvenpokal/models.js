@@ -845,10 +845,68 @@ export function createAmbience(scene,{ground,clear,random,chimneys}){
     return {x,z,p:random()*6.28};
   });
   const wings=swarm(wing,new T.MeshBasicMaterial({side:T.DoubleSide,transparent:true}),56,['#ffd23f','#ffd23f','#ffffff','#ffffff','#ff8a5c','#ff8a5c','#8fc6ff','#8fc6ff']);
-  // Vögel
-  const feather=new T.BufferGeometry();
-  feather.setAttribute('position',new T.Float32BufferAttribute([0,0,-.02,.18,0,0,0,.02,.62, 0,0,-.02,0,.02,.62,-.16,0,0],3));
-  const birds=swarm(feather,new T.MeshBasicMaterial({color:0x33414d,side:T.DoubleSide,transparent:true}),22);
+  // Lake gulls face +X. Share five articulated batches across both flocks.
+  const body=kit(),snow='#fff8e6',slate='#94aebf',tip='#25364a';
+  const plume=ball(10,7);
+  body.add(ball(16,10),snow,[0,0,0],[.44,.159,.178],[0,0,.07],{shade:.35});
+  body.add(plume,slate,[-.08,.068,0],[.358,.116,.176]);
+  body.add(ball(14,10),snow,[.316,.11,0],[.171,.157,.157]);
+  body.add(cone(10),'#ffb52e',[.537,.1,0],[.061,.234,.071],[0,0,-1.67]);
+  body.add(plume,'#bb5732',[.506,.071,0],[.085,.019,.047]);
+  for(const s of [-1,1]){
+    body.add(plume,'#182534',[.387,.148,s*.134],.037);
+    body.add(ball(6,4),'#ffffff',[.405,.16,s*.159],.011);
+    body.add(plume,'#ee943c',[-.327,-.083,s*.072],[.111,.028,.039]);
+  }
+  for(let j=-2;j<=2;j++)
+    body.add(plume,snow,[-.417,.035,j*.053],[.229,.029,.064],[0,j*.15,-.09]);
+  const count=16;
+  const batch=b=>swarm(b.build(null,{ink:false}).children[0].geometry,toonMaterial,count);
+  const gulls=batch(body);
+  const fans=[-1,1].map(s=>{
+    const arm=kit(),hand=kit();
+    arm.add(plume,slate,[.009,.025,s*.278],[.207,.065,.37],[0,s*.14,0]);
+    for(let j=0;j<5;j++)
+      arm.add(plume,'#dbe6e7',[-.127,.005,s*(.13+j*.098)],[.152,.032,.091],[0,s*.34,0]);
+    for(let j=0;j<6;j++){
+      const length=.32-j*.026;
+      const x=.052-j*.071,z=s*(length*.68-j*.021);
+      hand.add(plume,j<3?tip:'#708ba2',[x,0,z],[.074,.029,length],[0,-s*(.33+j*.092),0]);
+      hand.add(plume,j<3?slate:snow,[x+.032,.018,z*.48],[.08,.028,length*.74],[0,-s*.44,0]);
+    }
+    return {s,arm:batch(arm),hand:batch(hand)};
+  });
+  const shoulder=new T.Object3D(),elbow=new T.Object3D();
+  function fly(time){
+    for(let i=0;i<count;i++){
+      const direction=i<8?1:-1;
+      const a=direction*time*.104+(i%8)*.104+(i<8?0:PI);
+      const r=(i<8?42:28)+(i%3)*2.1,phase=time*7.7+i*2.35;
+      const beat=Math.sin(phase)*smoothFlight(time,i);
+      const scale=.86+.19*Math.sin(i*37);
+      dummy.position.set(Math.cos(a)*r,11+2*Math.sin(a*3+i*.7)+.09*beat+(i<8?0:4),Math.sin(a)*r*.53);
+      dummy.rotation.set(.21*direction,.0,.035*Math.cos(phase),'YZX');
+      dummy.rotation.y=Math.atan2(-direction*.53*Math.cos(a),-direction*Math.sin(a));
+      dummy.scale.setScalar(scale);dummy.updateMatrix();
+      gulls.setMatrixAt(i,dummy.matrix);
+      for(const {s,arm,hand} of fans){
+        shoulder.position.set(.03,.07,s*.09);
+        shoulder.rotation.x=-s*(.18+.68*beat);
+        shoulder.updateMatrix();shoulder.matrix.premultiply(dummy.matrix);
+        arm.setMatrixAt(i,shoulder.matrix);
+        elbow.position.set(.027,0,s*.546);
+        elbow.rotation.x=s*(.25+.32*Math.cos(phase)*smoothFlight(time,i));
+        elbow.updateMatrix();elbow.matrix.premultiply(shoulder.matrix);
+        hand.setMatrixAt(i,elbow.matrix);
+      }
+    }
+    dummy.rotation.order='XYZ';
+    gulls.instanceMatrix.needsUpdate=true;
+    for(const {arm,hand} of fans)arm.instanceMatrix.needsUpdate=hand.instanceMatrix.needsUpdate=true;
+  }
+  function smoothFlight(time,i){
+    return T.MathUtils.smoothstep(Math.sin(time*1.11+i*2),-.65,.4);
+  }
   // Schornsteinrauch
   const puff=ball(8,6);
   const smoke=swarm(puff,new T.MeshBasicMaterial({color:0xf3eee4,transparent:true,opacity:.62,depthWrite:false}),chimneys.length*6);
@@ -872,12 +930,7 @@ export function createAmbience(scene,{ground,clear,random,chimneys}){
       set(wings,i*2,x,y,z,1,1,.75,0,head,flap);
       set(wings,i*2+1,x,y,z,1,1,.75,0,head+PI,flap);
     });
-    for(let i=0;i<22;i++){
-      const flock=i<11?0:1,a=time*(flock?-.085:.11)+(i%11)*.055+flock*3;
-      const r=(flock?30:44)+(i%3)*1.2;
-      const lift=Math.sin(time*6+i*1.7);
-      set(birds,i,Math.cos(a)*r,13+flock*3+(i%4)*.35+lift*.12,Math.sin(a)*r*.5,1,1+lift*6,1,0,-a+(flock?0:PI),0);
-    }
+    fly(time);
     chimneys.forEach(([x,y,z],c)=>{
       for(let j=0;j<6;j++){
         const u=(time*.22+j/6+c*.31)%1,s=(.1+u*.34)*(1-u*u*u);
@@ -892,6 +945,6 @@ export function createAmbience(scene,{ground,clear,random,chimneys}){
       const s=moving?(.06+u*.19)*(1-u*u):i>17?(.025+u*.07)*(1-u):.001;
       set(dust,i,at.x,at.y,at.z,s,s,s);
     }
-    for(const mesh of [wings,birds,smoke,dust])mesh.instanceMatrix.needsUpdate=true;
+    for(const mesh of [wings,smoke,dust])mesh.instanceMatrix.needsUpdate=true;
   };
 }

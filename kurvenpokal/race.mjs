@@ -1,6 +1,6 @@
 export const finish=160;
 export const markers=[0,5,24,45,51,67,79,89,101,108,114,127,148];
-export const sceneTime=5200;
+export const sceneTime=7000;
 export const arrivalTime=move=>2950+Math.abs(move.landed-move.from)*110;
 export function moveDuration(move){
   if(move.event)return arrivalTime(move)+sceneTime+(move.effect?1350:350);
