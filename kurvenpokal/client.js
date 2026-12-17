@@ -1,5 +1,5 @@
 import {lobbyPrefix,savedLobbies,rememberLobby,forgetLobby,lobbyName} from './lobbies.mjs';
-import motor from './motor.js';
+import motor,{engineRun} from './motor.js';
 import crowd from './crowd.js';
 import {planThrow,throwAudio} from './throw.mjs';
 import {attachTrack,colors,moveDuration} from './track.js';
@@ -36,7 +36,7 @@ function note(freq,end,duration,volume,type='sine',delay=0){
   oscillator.start(start);oscillator.stop(start+duration+.01);
 }
 const clips=new Map();
-function playClip(encoded,at,duration,volume,speed,rev=false){
+function playClip(encoded,at,duration,volume,speed){
   if(!audio||audio.state!=='running')return;
   if(!clips.has(encoded)){
     const raw=atob(encoded);
@@ -52,13 +52,6 @@ function playClip(encoded,at,duration,volume,speed,rev=false){
   const start=audio.currentTime+at,end=start+duration;
   source.buffer=clips.get(encoded);
   source.playbackRate.setValueAtTime(speed,start);
-  if(rev){
-    source.loop=true;
-    source.playbackRate.linearRampToValueAtTime(speed*1.62,start+duration*.52);
-    source.playbackRate.linearRampToValueAtTime(speed*1.21,start+duration*.68);
-    source.playbackRate.linearRampToValueAtTime(speed*1.38,start+duration*.82);
-    source.playbackRate.linearRampToValueAtTime(speed*.83,end);
-  }
   gain.gain.setValueAtTime(0,start);
   gain.gain.linearRampToValueAtTime(volume,start+Math.min(.08,duration*.13));
   gain.gain.setValueAtTime(volume,start+duration*.62);
@@ -68,11 +61,19 @@ function playClip(encoded,at,duration,volume,speed,rev=false){
 }
 function drivingSounds(move){
   const seconds=move.rank?2.21:(arrivalTime(move)-1650)/1000;
-  const speed=.47+move.seat*.023;
-  playClip(motor[0],1.65,seconds,.19,speed,true);
-  if(move.effect)playClip(motor[0],(arrivalTime(move)+sceneTime)/1000,1.35,.14,speed,true);
-  // All clients use the same presentation seed, independent of the scoring RNG.
+  if(audio?.state!=='running')return;
   const seed=move.throwPlan[0].seed;
+  function run(at,duration,fields){
+    const data=engineRun(duration,fields,move.seat,seed);
+    const clip=audio.createBuffer(1,data.length,24000);
+    clip.copyToChannel(data,0);
+    const source=audio.createBufferSource();
+    source.buffer=clip;
+    source.connect(output);
+    source.start(audio.currentTime+at);
+  }
+  run(1.65,seconds,move.landed-move.from);
+  if(move.effect)run((arrivalTime(move)+sceneTime)/1000,1.35,move.effect);
   const passed=move.passed?.find(n=>n>move.from&&n<move.landed);
   if(move.salute||passed&&seed%5<2){
     const f=(passed-move.from)/(move.landed-move.from);

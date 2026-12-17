@@ -51,3 +51,16 @@ test('Auch einzelne Würfel variieren Flugbahn und Wurfhöhe bei gleichen Augen'
   assert.ok(throws.some(p=>p.height<2)&&throws.some(p=>p.height>3));
   assert.ok(throws.some(p=>p.rollAxis<0)&&throws.some(p=>p.rollAxis>0));
 });
+
+test('Motor klingt für alle Mitspieler gleich und läuft beim Bremsen sanft aus',async()=>{
+  const {engineRun}=await import('./motor.js');
+  for(const distance of [-3,1,7,16]){
+    const duration=1.3+.11*Math.abs(distance);
+    const a=engineRun(duration,distance,1,42);
+    assert.deepEqual(a,engineRun(duration,distance,1,42));
+    assert.notDeepEqual(a,engineRun(duration,distance,2,42));
+    assert.ok(a.every(v=>Number.isFinite(v)&&Math.abs(v)<.4));
+    assert.ok(a.some(v=>Math.abs(v)>.1));
+    assert.ok(a[0]===0&&Math.abs(a.at(-1))<.0001);
+  }
+});

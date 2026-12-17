@@ -14,7 +14,10 @@ const smooth=(x,a,b)=>T.MathUtils.smoothstep(x,a,b);
 const routeSamples=path.getSpacedPoints(1040);
 const stream=new T.CatmullRomCurve3([[62,-47],[60,-36],[59,-29],[55,-19],[46,-14],[40,-10],[36,-4],[37,3],[43,7],[49,8],[54,15],[61,21],[65,29],[66,44]].map(([x,z])=>new V(x,0,z)));
 const streamWidth=t=>1.95+Math.sin(Math.PI*T.MathUtils.clamp((t-.18)/.59,0,1))**2*2.55+.21*Math.sin(t*37)+1.4*smooth(Math.abs(t-.5),.34,.49);
-const waterHeight=(x,z)=>-.81-.94*smooth(Math.max(-z-30,z-24),0,10);
+// Both the channel and surrounding water share one gently falling surface.
+// The spline runs north to south, from negative Z to positive Z.
+const seaLevel=-1.42;
+const waterHeight=(x,z)=>seaLevel+.46-.92*smooth(z,-46,45);
 // Signed distance to the water's edge on the same grid as the terrain.
 const shore=new Float32Array(225*417).fill(20);
 for(let i=0;i<=720;i++){
@@ -33,11 +36,11 @@ function shoreline(x,z){
 }
 const crossing=point(59);
 function hill(x,z,lower=true){
-  const edge=smooth(63-Math.abs(x),0,6)*smooth(31-Math.abs(z),0,5);
+  const edge=smooth(64-Math.abs(x),0,11)*smooth(32-Math.abs(z),0,9);
   const relief=1.07+.56*Math.sin(x*.16+z*.13)+.3*Math.cos(z*.29-x*.11)
     +.39*Math.sin(x*.116-z*.079)+.21*Math.cos(x*.17+z*.19);
   const cut=.84*(1-smooth(Math.hypot(x-crossing.x,z-crossing.z),3,9));
-  return relief*edge*(1-smooth(x,20,31))*(1-smooth(-x,26,38)*smooth(z,1,9))-(lower?cut:0);
+  return 1.5*(relief*edge*(1-smooth(x,17,32))*(1-smooth(-x,22,38)*smooth(z,-2,8))-(lower?cut:0));
 }
 const banks=new Float32Array(513*257).fill(100);
 for(let i=0;i<routeSamples.length;i++){
@@ -59,15 +62,20 @@ function ground(x,z){
   const land=grade+border*Math.max(.2,grade)*(.63+.32*Math.sin(x*.9+z*.54));
   const bank=smooth(shoreline(x,z),-.85,1.35);
   // Level the podium and pit lane, blending back into the hillside.
-  const apron=smooth(-x,45,47)*smooth(z,16,19);
+  const apron=smooth(-x,39,43)*smooth(z,2,6);
   return T.MathUtils.lerp(waterHeight(x,z)-.48,land,bank)*(1-apron);
 }
 const crossings=[[26,32,28,30.9],[32,39,34,37],[113,120,115,117.6],[122,131,124.4,128.6]];
-function bridge(n){
+function ramp(n){
   for(const [a,b,left,right] of crossings){
     if(n>=a&&n<=b)return 1.17*smooth(n,a,left)*(1-smooth(n,right,b));
   }
   return 3.72*smooth(n,63.7,68.1)*(1-smooth(n,70.6,76.1));
+}
+// Soften the crest and foot of each ramp over a continuous distance.
+function bridge(n){
+  if(n<24||n>133)return 0;
+  return (ramp(n-.48)+4*ramp(n-.24)+6*ramp(n)+4*ramp(n+.24)+ramp(n+.48))/16;
 }
 function deck(n,x,z){
   const upper=smooth(n,63,67)*(1-smooth(n,72,76));
@@ -91,10 +99,10 @@ function inland(x,z){
   const safe=Math.min(67-Math.abs(x),35-Math.abs(z))+.34*ripple;
   return Math.max(d+ripple,safe)+Math.max(0,4-Math.abs(d+ripple-safe))**2/16;
 }
-const seaLevel=-1.65;
+
 function coastHeight(x,z,d){
   const outside=Math.max(Math.abs(x)-64,Math.abs(z)-32);
-  const relief=(.9+.58*Math.sin(.31*x-.2*z)+.41*Math.cos(.53*z+.18*x))*smooth(outside,0,4);
+  const relief=1.5*(.9+.58*Math.sin(.31*x-.2*z)+.41*Math.cos(.53*z+.18*x))*smooth(outside,0,4);
   const bank=smooth(shoreline(x,z),-.85,1.35);
   const land=ground(T.MathUtils.clamp(x,-64,64),T.MathUtils.clamp(z,-32,32))*
     (1-smooth(outside,0,1.4))+relief*smooth(d,2,6);
@@ -121,8 +129,12 @@ function landscape(){
   return geometry;
 }
 function lakeside(scene,clock){
-  const lake=new T.PlaneGeometry(184,112,368,224),p=lake.attributes.position,depth=[];
-  for(let i=0;i<p.count;i++)depth.push(inland(p.getX(i),-p.getY(i)));
+  const lake=new T.PlaneGeometry(320,220,400,275),p=lake.attributes.position,depth=[];
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),z=-p.getY(i),d=inland(x,z);
+    depth.push(Math.min(d,shoreline(x,z)-1.2));
+    p.setZ(i,waterHeight(x,z)-seaLevel);
+  }
   lake.setAttribute('inland',new T.Float32BufferAttribute(depth,1));
   const water=new T.Mesh(lake,new T.ShaderMaterial({
     uniforms:{time:clock},
@@ -151,7 +163,7 @@ function lakeside(scene,clock){
   scene.add(water);
   // Overlap the distant mountain bases even in the overhead view.
   const deep=new T.Mesh(new T.CircleGeometry(480,64),new T.MeshBasicMaterial({color:new T.Color(.014,.22,.38)}));
-  deep.rotation.x=-Math.PI/2;deep.position.y=seaLevel-.04;scene.add(deep);
+  deep.rotation.x=-Math.PI/2;deep.position.y=seaLevel-.54;scene.add(deep);
   const rocks=new T.InstancedMesh(new T.DodecahedronGeometry(1),new T.MeshLambertMaterial(),520);
   const rock=new T.Object3D();
   let n=0;
@@ -174,7 +186,7 @@ function pavement(){
   for(let i=0;i<finish;i++){
     ctx.save();ctx.translate(i%16*128,Math.floor(i/16)*256);
     const marker=markers.indexOf(i+1);
-    ctx.fillStyle=marker>0?'#ab3726':i%2?'#40474b':'#494e53';
+    ctx.fillStyle=marker>0?'#ab3726':'#444b50';
     ctx.fillRect(0,0,128,256);
     ctx.fillStyle='#cec5a8';ctx.fillRect(0,0,2,256);
     for(const y of [2,237]){
@@ -210,15 +222,20 @@ function roadPoint(n,offset,dy=0){
   return p;
 }
 function makeRoad(scene){
-  const vertices=[],uv=[],indices=[];
-  for(let i=0;i<finish;i++){
-    for(let j=0;j<=12;j++){
-      for(let k=0;k<=6;k++){
-        const p=roadPoint(i+j/12,k-3);
+  // One continuous strip per atlas row, independent of the square markings.
+  // Shared cross-sections curve over the hills even inside the painted lines.
+  const vertices=[],uv=[],indices=[],steps=26,across=12,stride=across+1;
+  for(let row=0;row<10;row++){
+    for(let j=0;j<=steps*16;j++){
+      const n=row*16+j/steps;
+      const center=point(n),dir=path.getTangentAt(n/finish);
+      for(let k=0;k<=across;k++){
+        const side=6*k/across-3;
+        const x=center.x-dir.z*side,z=center.z+dir.x*side;
         const a=vertices.length/3;
-        vertices.push(p.x,p.y,p.z);
-        uv.push((i%16+(1+j*126/12)/128)/16,1-(Math.floor(i/16)+(1+254*k/6)/256)/10);
-        if(k&&j)indices.push(a-8,a-7,a,a-8,a,a-1);
+        vertices.push(x,deck(n,x,z),z);
+        uv.push(T.MathUtils.clamp(j/(16*steps),.00024,.99976),1-(row+(1+254*k/across)/256)/10);
+        if(k&&j)indices.push(a-stride-1,a-stride,a,a-stride-1,a,a-1);
       }
     }
   }
@@ -226,11 +243,9 @@ function makeRoad(scene){
   geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   geo.setIndex(indices);geo.computeVertexNormals();
-  // UV islands must have separate vertices, but the road has one continuous
-  // lighting normal at every shared edge, including the bridge approaches.
   const normals=geo.attributes.normal;
-  for(let i=1;i<finish;i++)for(let k=0;k<7;k++){
-    const right=i*13*7+k,left=right-7;
+  for(let row=1;row<10;row++)for(let k=0;k<stride;k++){
+    const right=row*(16*steps+1)*stride+k,left=right-stride;
     const v=new V().fromBufferAttribute(normals,left).add(new V().fromBufferAttribute(normals,right)).normalize();
     normals.setXYZ(left,v.x,v.y,v.z);normals.setXYZ(right,v.x,v.y,v.z);
   }
@@ -347,13 +362,15 @@ function trout(scene){
 }
 
 function river(scene,clock){
-  const positions=[],indices=[],uv=[];
+  const positions=[],indices=[],uv=[],banks=[];
   for(let j=0;j<=180;j++){
     const t=j/180,p=stream.getPointAt(t),d=stream.getTangentAt(t);
     const width=streamWidth(t);
     for(let k=0;k<=16;k++){
       const u=k/8-1,a=positions.length/3;
-      positions.push(p.x-d.z*width*u,waterHeight(p.x,p.z+d.x*width*u),p.z+d.x*width*u);
+      const x=p.x-d.z*width*u,z=p.z+d.x*width*u;
+      positions.push(x,waterHeight(x,z)+.034,z);
+      banks.push(inland(x,z));
       uv.push(u,t*62);
       if(k&&j)indices.push(a-18,a-17,a,a-18,a,a-1);
     }
@@ -362,27 +379,35 @@ function river(scene,clock){
   geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   geo.setIndex(indices);
+  geo.setAttribute('bank',new T.Float32BufferAttribute(banks,1));
   const water=new T.ShaderMaterial({
-    uniforms:{time:clock},side:T.DoubleSide,
+    uniforms:{time:clock},side:T.DoubleSide,transparent:true,depthWrite:false,
     vertexShader:`uniform float time;
+      attribute float bank;
+      varying float coast;
       varying vec2 v;
       void main(){
-        v=uv;
+        v=uv;coast=bank;
         vec3 p=position;
         p.y+=.013*sin(v.y*2.2-time*3.+v.x*4.)+.008*cos(v.x*13.+v.y-time*2.);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
       }`,
     fragmentShader:`uniform float time;
+      varying float coast;
       varying vec2 v;
       void main(){
         float x=v.x+.035*sin(v.y*2.-time*2.);
         float y=v.y-time*1.6;
-        float foam=smoothstep(.86,1.,abs(x));
+        float mouth=smoothstep(-6.,1.4,coast);
+        float foam=smoothstep(.86,1.,abs(x))*smoothstep(-.4,2.,coast);
+        // Long, intermittent foam trails visibly travel from inlet to delta.
+        float thread=sin(21.*x+1.3*sin(1.7*y+x*4.)+.7*cos(.6*y));
+        float ripples=smoothstep(.87,1.,thread)*smoothstep(.24,.94,sin(y*2.7+x*5.));
         float waves=sin(y*4.+sin(x*14.+y)*.8)+.53*cos(y*2.+x*9.-time);
         float glint=smoothstep(1.27,1.52,waves);
-        float streak=smoothstep(.9,1.,sin(x*34.+sin(y*1.3)+time))*smoothstep(.2,.8,sin(y*2.+x*11.));
+        float streak=smoothstep(.9,1.,sin(x*34.+sin(y*1.3)))*smoothstep(.2,.8,sin(y*2.+x*11.));
         vec3 rgb=mix(vec3(.012,.19,.28),vec3(.055,.54,.54),abs(x)*.85+.11*waves);
-        gl_FragColor=vec4(rgb+vec3(.46,.51,.49)*(glint*.65+streak*.56+foam*.9),1.);
+        gl_FragColor=vec4(rgb+vec3(.46,.51,.49)*(glint*.65+streak*.56+foam*.9+ripples*.71),mouth*mix(1.-smoothstep(.58,1.,abs(x)),1.,smoothstep(-1.,1.,coast)));
         #include <encodings_fragment>
       }`
   });
@@ -453,7 +478,7 @@ function woodland(scene,random,samples,clock,targets,fade,sites){
   const {pine,leaf,bud,wood,ramp}=treeShapes();
   for(let i=0;i<2350;i++){
     const x=random()*123-61.5,z=random()*59-29.5;
-    if(shoreline(x,z)<1.5||x< -37&&z>8)continue;
+    if(shoreline(x,z)<1.5||x< -37&&z>4)continue;
     if(sites.some(([cx,cz,r])=>(cx-x)**2+(cz-z)**2<r*r))continue;
     if(samples.some(p=>(p.x-x)**2+(p.z-z)**2<20))continue;
     const h=2.1+random()*4.6;
@@ -483,7 +508,7 @@ function woodland(scene,random,samples,clock,targets,fade,sites){
   // Small coastal groves share the woodland wind and occlusion shader.
   for(let i=1;i<2000;i++){
     const x=82*Math.sin(i*113),z=50*Math.sin(i*43.1);
-    if(Math.abs(x)<63&&Math.abs(z)<31||x< -43&&z>10&&z<32&&x> -69)continue;
+    if(Math.abs(x)<63&&Math.abs(z)<31||x< -43&&z>4&&z<32&&x> -69)continue;
     const d=inland(x,z);
     if(shoreline(x,z)<1.6||d<3.2||Math.sin(x*.31+z*.55)<-.22)continue;
     const h=2.1+2.4*Math.cos(i*13)**2,base=coastHeight(x,z,d);
@@ -736,7 +761,9 @@ function planDrive(players,move){
 function grandstands(stage){
   const fans=[],frame=kit();
   const block=(c,p,s)=>frame.add(cube,c,p,s);
-  const benches=[[-55.2,18.99,0,17],[-63.92,24.8,Math.PI/2,11]];
+  // Keep the entire gap between start and finish clear. The main stand
+  // looks along the starting grid and the lower side stand faces the cars.
+  const benches=[[-62.1,14.1,Math.PI/2,10],[-52.6,8.85,0,17],[-63.92,24.8,Math.PI/2,11]];
   for(const [x,z,angle,seats] of benches){
     const place=(dx,y,dz)=>[x+dx*Math.cos(angle)+dz*Math.sin(angle),y,z+dz*Math.cos(angle)-dx*Math.sin(angle)];
     const beam=(c,dx,y,dz,w,h,d)=>frame.add(cube,c,place(dx,y,dz),[w,h,d],[0,angle,0]);
@@ -958,7 +985,7 @@ export function attachTrack(canvas,settings){
   arch.material=new T.MeshBasicMaterial({map:flag});
   const fade={value:0},sites=[],animals=[],cottages=[];
   function reserve(x,z,clearance,r){
-    if(x< -37&&z>7||shoreline(x,z)<r||routeSamples.some(p=>(p.x-x)**2+(p.z-z)**2<clearance**2))return false;
+    if(x< -37&&z>4||shoreline(x,z)<r||routeSamples.some(p=>(p.x-x)**2+(p.z-z)**2<clearance**2))return false;
     if(sites.some(([cx,cz,other])=>(cx-x)**2+(cz-z)**2<(r+other)**2))return false;
     sites.push([x,z,r]);
     return true;

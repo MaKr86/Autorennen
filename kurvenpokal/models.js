@@ -145,6 +145,9 @@ const SPECIES=[
 ];
 export function createDriver(car,color,seat){
   const who=SPECIES[seat%SPECIES.length];
+  const leather=['#7b4126','#4a3230','#9e5e37','#523231','#804829','#584450'][seat%6];
+  const brass='#edb85b',cream='#fff0c9',neutral=[0,0,0];
+  const fine={ink:false},metal={gloss:true,ink:false};
   const pilot=group(car,-.65,1.22,0);
   car.userData.pilot=pilot;
 
@@ -154,6 +157,12 @@ export function createDriver(car,color,seat){
     .add(cyl(1,1,10),'#6b4228',[.12,.09,0],[.2,.05,.25])
     .add(rbox(.04,.07,.1),'#e6b450',[.31,.09,0],1,[0,0,0],{gloss:true});
   for(let i=0;i<3;i++)torso.add(ball(8,6),'#f3c65a',[.29-.012*i*i,.19+i*.09,0],.026,[0,0,0],{gloss:true,ink:false});
+  for(const side of [-1,1]){
+    const trim=[[.255,.16,side*.132],[.27,.28,side*.106],[.23,.41,side*.15],[.08,.51,side*.17]];
+    torso.add(hose(trim,.013,12,5),cream,undefined,1,neutral,fine)
+      .add(rbox(.09,.085,.149,.022),leather,[.119,.354,side*.266],1,[side*.28,0,0],fine)
+      .add(ball(8,5),brass,[.152,.361,side*.33],.017,neutral,metal);
+  }
   torso.build(pilot);
 
   const head=group(pilot,0,.48,0);
@@ -168,16 +177,58 @@ export function createDriver(car,color,seat){
   }
   if(who.name==='Hase')for(const s of [-1,1])skull.add(rbox(.04,.07,.05,.015),'#fffdf5',[.44,.09,s*.028]);
   // Lederkappe mit Nieten und Riemen
-  skull.add(memo('cap',()=>new T.SphereGeometry(1,28,10,0,PI*2,0,1.02)),'#8c5a34',[-.015,.33,0],[.405,.39,.415],[0,0,.2],{shade:.3})
+  skull.add(memo('cap',()=>new T.SphereGeometry(1,28,10,0,PI*2,0,1.02)),leather,[-.015,.33,0],[.405,.39,.415],[0,0,.2],{shade:.3})
     .add(torus(.355,.028,8,40),'#4a2f1d',[-.035,.5,0],[1,1.03,1],[PI/2,.2,0])
     .add(hose([[-.3,.62,0],[-.15,.71,0],[.05,.74,0],[.2,.68,0]],.018),'#4a2f1d');
   for(const s of [-1,1]){
-    skull.add(ball(12,8),'#8c5a34',[-.04,.24,s*.385],[.13,.17,.05]);
-    skull.add(hose([[-.02,.16,s*.39],[.08,.02,s*.31],[.14,-.03,s*.1],[.15,-.04,0]],.016),'#4a2f1d');
-    skull.add(torus(.078,.027,8,20),'#e9b955',[.29,.61,s*.11],1,[0,PI/2-s*.25,0],{gloss:true});
-    skull.add(ball(10,8),'#8fd8ee',[.29,.61,s*.11],[.018,.066,.066],[0,-s*.25,0],{gloss:true,ink:false});
+    // Leather ear flaps, stitched trim and the brass pivot for each strap.
+    skull.add(ball(16,12),leather,[-.04,.24,s*.385],[.132,.18,.05],neutral,{shade:.26})
+      .add(torus(.104,.011,6,24),'#372321',[-.043,.252,s*.419],[1,1.35,1],neutral,fine)
+      .add(ball(12,9),'#462e22',[-.055,.248,s*.429],[.079,.094,.016],neutral,fine)
+      .add(torus(.064,.012,6,23),brass,[-.055,.248,s*.445],1,neutral,metal)
+      .add(ball(10,8),color,[-.055,.248,s*.447],[.049,.049,.015],neutral,metal)
+      .add(hose([[-.02,.16,s*.39],[.08,.02,s*.31],[.14,-.03,s*.1],[.15,-.04,0]],.021),'#4a2f1d')
+      .add(rbox(.067,.064,.03,.008),brass,[.063,.055,s*.342],1,[s*.63,0,.4],metal);
+    for(let i=0;i<7;i++){
+      const a=i*.45+.24;
+      skull.add(ball(6,4),'#f1ce92',[-.04+.103*Math.cos(a),.25-.132*Math.sin(a),s*.431],.008,neutral,fine);
+    }
+    const strap=[[.269,.614,s*.193],[.18,.567,s*.29],[.085,.508,s*.356],[-.045,.466,s*.364],[-.237,.428,s*.305],[-.375,.412,s*.155],[-.402,.404,0]];
+    skull.add(hose(strap,.04,24,8),'#432724',undefined,1,neutral,fine);
+    skull.add(hose(strap.map(([x,y,z])=>[x-.004,y+.027,z+s*.021]),.006,24,5),'#d0a669',undefined,1,neutral,fine);
+    skull.add(rbox(.068,.086,.02,.008),brass,[.096,.519,s*.399],1,[0,0,.46],metal);
+    // Recessed lenses with rubber seals, stepped rims and two highlights.
+    const tilt=[0,PI/2-s*.36,0];
+    skull.add(torus(.099,.029,9,30),'#322328',[.283,.627,s*.122],1,tilt,fine)
+      .add(torus(.096,.018,8,32),brass,[.308,.627,s*.13],1,tilt,metal)
+      .add(torus(.079,.007,6,25),'#fff0c8',[.318,.627,s*.134],1,tilt,metal)
+      .add(ball(18,12),'#287792',[.309,.627,s*.13],[.026,.082,.082],[0,-s*.36,0],metal)
+      .add(ball(12,8),'#a2e8fa',[.33,.648,s*.144],[.008,.034,.057],[.31,-s*.36,0],metal)
+      .add(ball(8,6),'#ffffff',[.341,.662,s*.13],.012,neutral,fine);
+    // The seams follow the curved crown and continue behind the ears.
+    const seam=[];
+    for(let j=0;j<=18;j++){
+      const angle=-1.24+j*.119;
+      const x=.362*Math.sin(angle),y=.349*Math.cos(angle);
+      const pt=[-.015+x*Math.cos(.2)-y*Math.sin(.2),.33+y*Math.cos(.2)+x*Math.sin(.2),s*.194];
+      seam.push(pt);
+      if(j%2===0)skull.add(ball(6,4),'#f2cd88',[pt[0],pt[1]+.005,s*.205],[.016,.005,.006],[0,0,.2-angle],fine);
+    }
+    skull.add(hose(seam,.009,22,6),'#46281f',undefined,1,neutral,fine);
   }
-  skull.add(cyl(1,1,8),'#e9b955',[.32,.62,0],[.014,.09,.014],[PI/2,0,0],{gloss:true});
+  skull.add(hose([[.319,.619,-.056],[.347,.651,0],[.319,.619,.056]],.014,10),brass,undefined,1,neutral,metal);
+  for(const s of [-1,1]){
+    // Soft cheek tufts and a whisker pad shaped to the individual animal.
+    const tuft=who.ear==='point';
+    for(let i=0;i<3;i++){
+      skull.add(ball(10,7),i===2?who.muzzle:who.fur,[.07-i*.053,.2-i*.032,s*(.337-i*.016)],
+        [tuft?.16:.094,.063,.054],[0,-s*.32,.23+i*.18],fine);
+      skull.add(ball(6,5),'#956345',[.437-i*.011,.202+i*.018,s*(.127+i*.021)],.009,neutral,fine);
+    }
+    skull.add(hose([[.46,.163,s*.014],[.444,.16,s*.092],[.408,.181,s*.173]],.008,9,5),'#6b3b32',undefined,1,neutral,fine);
+    skull.add(ball(8,6),'#29191b',[.53,.26,s*.034],[.009,.013,.016],neutral,fine);
+  }
+  skull.add(ball(8,6),'#fff5dc',[.522,.304,.013],[.012,.006,.02],neutral,fine);
   skull.build(head);
 
   const ears=[-1,1].map(s=>{
@@ -194,20 +245,26 @@ export function createDriver(car,color,seat){
       e.add(ball(14,10),dark?who.patch:who.fur,[0,.04,s*.04],[.09,.13,.13]);
       e.add(ball(10,8),who.muzzle,[.055,.04,s*.04],[.045,.075,.075],[0,0,0],{ink:false});
     }
+    const earHeight=who.ear==='long'?.22:who.ear==='point'?.087:.045;
+    for(let i=-1;i<=1;i++)e.add(ball(8,6),who.muzzle,[who.ear==='long'?.008:.08,earHeight*.68,s*.034+i*.023],
+      [.012,earHeight*.46,.014],[i*.33,0,.09],fine);
     e.build(ear);
     return ear;
   });
 
   // Augen als eigene Gruppe, damit sie blinzeln können.
   const eyes=group(head,0,.37,0);
-  const eye=kit();
+  const eye=kit(),iris=kit();
   for(const s of [-1,1]){
     eye.add(ball(16,12),'#fdfbf4',[.37,0,s*.165],[.07,.11,.095],[0,0,0],{gloss:true});
-    eye.add(ball(12,10),'#3b6a84',[.428,0,s*.162],[.03,.07,.062],[0,0,0],{ink:false});
-    eye.add(ball(10,8),'#17141a',[.447,0,s*.162],[.022,.048,.043],[0,0,0],{ink:false});
-    eye.add(ball(8,6),'#ffffff',[.466,.03,s*.183],[.012,.019,.019],[0,0,0],{ink:false});
+    eye.add(hose([[.392,.069,s*.1],[.404,.104,s*.162],[.367,.068,s*.246]],.011,12,6),'#432729',undefined,1,neutral,fine);
+    iris.add(ball(12,10),['#297590','#4c8a55','#714b33','#42778c','#745932','#43885e'][seat%6],[.428,0,s*.162],[.03,.07,.062],[0,0,0],{ink:false});
+    iris.add(ball(10,8),'#17141a',[.447,0,s*.162],[.022,.048,.043],[0,0,0],{ink:false});
+    iris.add(ball(7,5),'#abdceb',[.463,-.024,s*.146],.009,neutral,fine);
+    iris.add(ball(8,6),'#ffffff',[.466,.03,s*.183],[.012,.019,.019],[0,0,0],{ink:false});
   }
   eye.build(eyes);
+  const gaze=iris.build(eyes,{ink:false});
 
   // Mund, Zähne und Brauen werden von den Ereignisszenen direkt skaliert.
   const unit=ball(14,10);
@@ -245,6 +302,11 @@ export function createDriver(car,color,seat){
       .add(ball(14,10),'#6b3f26',[.445,-.014,0],[.125,.12,.125])
       .add(ball(10,8),'#7d4c2e',[.42,.06,-side*.085],[.078,.065,.055],[0,0,0]);
     for(let f=-1;f<=1;f++)a.add(ball(8,6),'#7d4c2e',[.53,-.014+f*.064,0],[.055,.036,.09],[0,0,0],{ink:false});
+    a.add(torus(.102,.011,6,20),cream,[.116,0,0],1,[0,PI/2,0],fine)
+      .add(torus(.104,.009,6,20),brass,[.333,-.014,0],1,[0,PI/2,0],metal)
+      .add(ball(10,7),leather,[.444,.035,side*.089],[.086,.072,.031],neutral,fine)
+      .add(ball(7,5),brass,[.427,.059,side*.117],.018,neutral,metal);
+    for(let j=-1;j<=1;j++)a.add(ball(7,5),'#aa7751',[.501,-.014+j*.06,side*.083],[.023,.014,.017],neutral,fine);
     a.build(arm);
     arms.push(arm);
   }
@@ -255,7 +317,12 @@ export function createDriver(car,color,seat){
     pilot.rotation.y=.12*Math.sin(time*1.6)+bend*.28;
     // Atmen, Blinzeln, Ohren wippen, Schal flattern
     pilot.scale.y=1+.012*Math.sin(time*2.3);
-    eyes.scale.y=(time%3.7)<.13?.12:1;
+    const blink=(time+seat*.47)%(3.42+seat*.12);
+    eyes.scale.y=1-.91*Math.exp(-((blink-.18)**2)/.003);
+    gaze.position.z=.016*Math.sin(time*1.72)+.014*Math.tanh(bend*3);
+    gaze.position.y=.006*Math.cos(time*2.7);
+    head.rotation.x=.037*Math.sin(time*2.4)-.12*Math.tanh(bend*2);
+    head.position.y=.48+.012*Math.sin(time*3.1);
     ears.forEach((ear,i)=>ear.rotation.z=(who.ear==='long'?.13:.07)*Math.sin(time*(who.ear==='long'?5:2.2)+i*1.7));
     links.forEach((link,i)=>{
       link.rotation.z=.2*Math.sin(time*9-i*1.15)+(i?0:-.06);
