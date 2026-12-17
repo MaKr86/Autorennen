@@ -31,3 +31,17 @@ test('Erster Kontakt und Stereo-Ton stimmen überein',()=>{
   }
   assert.notDeepEqual(l,r);
 });
+test('Holzwürfel klingen bei einem bis drei Würfeln an jedem Kontakt und laufen aus',()=>{
+  for(const rate of [24000,44100,48000]){
+    for(let n=1;n<=3;n++){
+      const plan=planThrow([2,4,6].slice(0,n),71+n,0);
+      for(const channel of throwAudio(plan,rate)){
+        for(const die of plan)for(const hit of die.hits){
+          const start=Math.round(hit*rate);
+          assert.ok(channel.subarray(start,start+rate*.012).some(x=>Math.abs(x)>.02));
+        }
+        assert.ok(channel.slice(-100).every(x=>x===0));
+      }
+    }
+  }
+});
