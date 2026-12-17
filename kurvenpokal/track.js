@@ -1,4 +1,4 @@
-import {markers,finish,moveDuration,sceneTime,arrivalTime} from './race.mjs';
+import {passTime,markers,finish,moveDuration,sceneTime,arrivalTime} from './race.mjs';
 export const colors=['#ec3026','#25bca9','#ffd154','#4484dc','#282133','#fff4dc'];
 import {attachEvent,eventText} from './show.js';
 import {kit,ball,cone,createRoadster,createFox,createWildlife,createCottage,createMountains,createAmbience,treeShapes} from './models.js';
@@ -12,27 +12,30 @@ path.arcLengthDivisions=1200;
 const point=n=>path.getPointAt(Math.min(1,Math.max(0,n/finish)));
 const smooth=(x,a,b)=>T.MathUtils.smoothstep(x,a,b);
 const routeSamples=path.getSpacedPoints(1040);
-const stream=new T.CatmullRomCurve3([[59,-29],[55,-19],[46,-14],[40,-10],[36,-4],[37,3],[43,7],[49,8],[54,15],[61,21]].map(([x,z])=>new V(x,0,z)));
-const streamWidth=t=>1.86+Math.sin(Math.PI*t)**2*2.5+.25*Math.sin(t*37);
+const stream=new T.CatmullRomCurve3([[62,-47],[60,-36],[59,-29],[55,-19],[46,-14],[40,-10],[36,-4],[37,3],[43,7],[49,8],[54,15],[61,21],[65,29],[66,44]].map(([x,z])=>new V(x,0,z)));
+const streamWidth=t=>1.95+Math.sin(Math.PI*T.MathUtils.clamp((t-.18)/.59,0,1))**2*2.55+.21*Math.sin(t*37)+1.4*smooth(Math.abs(t-.5),.34,.49);
+const waterHeight=(x,z)=>-.81-.94*smooth(Math.max(-z-30,z-24),0,10);
 // Signed distance to the water's edge on the same grid as the terrain.
-const shore=new Float32Array(513*257).fill(20);
-for(let i=0;i<=360;i++){
-  const t=i/360,p=stream.getPointAt(t),r=streamWidth(t);
-  const cx=(p.x+64)*4,cz=(p.z+32)*4;
-  for(let j=Math.max(0,Math.floor(cz-32));j<=Math.min(256,cz+32);j++){
-    for(let k=Math.floor(cx-32);k<=Math.min(512,cx+32);k++){
-      const index=j*513+k;
+const shore=new Float32Array(225*417).fill(20);
+for(let i=0;i<=720;i++){
+  const t=i/720,p=stream.getPointAt(t),r=streamWidth(t);
+  const cx=(p.x-28)*4,cz=(p.z+52)*4;
+  for(let j=Math.max(0,Math.floor(cz-32));j<=Math.min(416,cz+32);j++){
+    for(let k=Math.max(0,Math.floor(cx-32));k<=Math.min(224,cx+32);k++){
+      const index=j*225+k;
       shore[index]=Math.min(shore[index],Math.hypot(k-cx,j-cz)/4-r);
     }
   }
 }
 function shoreline(x,z){
-  return shore[Math.round((z+32)*4)*513+Math.round((x+64)*4)]??20;
+  if(x<28||x>84||Math.abs(z)>52)return 20;
+  return shore[Math.round((z+52)*4)*225+Math.round((x-28)*4)];
 }
 const crossing=point(59);
 function hill(x,z,lower=true){
   const edge=smooth(63-Math.abs(x),0,6)*smooth(31-Math.abs(z),0,5);
-  const relief=.85+.48*Math.sin(x*.16+z*.13)+.29*Math.cos(z*.32-x*.11);
+  const relief=1.07+.56*Math.sin(x*.16+z*.13)+.3*Math.cos(z*.29-x*.11)
+    +.39*Math.sin(x*.116-z*.079)+.21*Math.cos(x*.17+z*.19);
   const cut=.84*(1-smooth(Math.hypot(x-crossing.x,z-crossing.z),3,9));
   return relief*edge*(1-smooth(x,20,31))*(1-smooth(-x,26,38)*smooth(z,1,9))-(lower?cut:0);
 }
@@ -57,7 +60,7 @@ function ground(x,z){
   const bank=smooth(shoreline(x,z),-.85,1.35);
   // Level the podium and pit lane, blending back into the hillside.
   const apron=smooth(-x,45,47)*smooth(z,16,19);
-  return (-1.24+(land+1.24)*bank)*(1-apron);
+  return T.MathUtils.lerp(waterHeight(x,z)-.48,land,bank)*(1-apron);
 }
 const crossings=[[26,32,28,30.9],[32,39,34,37],[113,120,115,117.6],[122,131,124.4,128.6]];
 function bridge(n){
@@ -67,7 +70,8 @@ function bridge(n){
   return 3.72*smooth(n,63.7,68.1)*(1-smooth(n,70.6,76.1));
 }
 function deck(n,x,z){
-  return .068+hill(x,z,n<64||n>76)+bridge(n);
+  const upper=smooth(n,63,67)*(1-smooth(n,72,76));
+  return .086+T.MathUtils.lerp(hill(x,z),hill(x,z,false),upper)+bridge(n);
 }
 // An irregular alpine island. Overlapping headlands keep the approach to
 // the podium, the hairpin and both ends of the river on dry, level ground.
@@ -91,8 +95,12 @@ const seaLevel=-1.65;
 function coastHeight(x,z,d){
   const outside=Math.max(Math.abs(x)-64,Math.abs(z)-32);
   const relief=(.9+.58*Math.sin(.31*x-.2*z)+.41*Math.cos(.53*z+.18*x))*smooth(outside,0,4);
-  return ground(T.MathUtils.clamp(x,-64,64),T.MathUtils.clamp(z,-32,32))*
-    (1-smooth(outside,0,1.4))+relief*smooth(d,2,6)-3.3*(1-smooth(d,-2,2));
+  const bank=smooth(shoreline(x,z),-.85,1.35);
+  const land=ground(T.MathUtils.clamp(x,-64,64),T.MathUtils.clamp(z,-32,32))*
+    (1-smooth(outside,0,1.4))+relief*smooth(d,2,6);
+  const bed=waterHeight(x,z)-.48;
+  const terrain=outside<=0?land:Math.min(land,T.MathUtils.lerp(bed,Math.max(0,land),bank));
+  return terrain-3.3*(1-smooth(d,-2,2));
 }
 function landscape(){
   // Retain the quarter-unit road grid and use wider cells out on the beach.
@@ -149,7 +157,7 @@ function lakeside(scene,clock){
   let n=0;
   for(let i=1;i<6000&&n<520;i++){
     const x=84*Math.sin(i*317),z=52*Math.sin(i*97.6),d=inland(x,z);
-    if(Math.abs(d)>.86||Math.sin(x*.23+z*.4)<-.1)continue;
+    if(shoreline(x,z)<1.9||Math.abs(d)>.86||Math.sin(x*.23+z*.4)<-.1)continue;
     const r=.34+1.23*Math.sin(i*74)**4;
     rock.position.set(x,coastHeight(x,z,d)-.12,z);
     rock.rotation.set(.24*Math.cos(i),i,.32*Math.sin(i));
@@ -218,6 +226,14 @@ function makeRoad(scene){
   geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   geo.setIndex(indices);geo.computeVertexNormals();
+  // UV islands must have separate vertices, but the road has one continuous
+  // lighting normal at every shared edge, including the bridge approaches.
+  const normals=geo.attributes.normal;
+  for(let i=1;i<finish;i++)for(let k=0;k<7;k++){
+    const right=i*13*7+k,left=right-7;
+    const v=new V().fromBufferAttribute(normals,left).add(new V().fromBufferAttribute(normals,right)).normalize();
+    normals.setXYZ(left,v.x,v.y,v.z);normals.setXYZ(right,v.x,v.y,v.z);
+  }
   const road=new T.Mesh(geo,new T.MeshLambertMaterial({map:pavement(),side:T.DoubleSide}));
   road.receiveShadow=true;scene.add(road);
   for(const [a,b] of crossings)span(a,b,true);
@@ -296,10 +312,11 @@ function trout(scene){
   fin.position.x=-.405;
   const ringGeo=new T.RingGeometry(.92,1,32);
   const shoal=[];
-  for(let i=0;i<48&&shoal.length<7;i++){
-    const t=.06+i*.018,p=stream.getPointAt(t),d=stream.getTangentAt(t);
-    if(routeSamples.some(q=>q.distanceTo(p)<5.2)||shoal.some(q=>q.p.distanceTo(p)<4.1))continue;
+  for(let i=0;i<48&&shoal.length<10;i++){
+    const t=.18+i*.013,p=stream.getPointAt(t),d=stream.getTangentAt(t);
+    if(routeSamples.some(q=>q.distanceTo(p)<4.38)||shoal.some(q=>q.p.distanceTo(p)<3.15))continue;
     const model=fish.clone(),ring=new T.Mesh(ringGeo,new T.MeshBasicMaterial({color:0xe1ffff,transparent:true,depthWrite:false,side:T.DoubleSide}));
+    model.scale.setScalar(1.54);
     ring.rotation.x=-Math.PI/2;
     const spray=new T.InstancedMesh(ball(7,4),new T.MeshBasicMaterial({color:0xcffaff}),10);
     scene.add(model,ring,spray);
@@ -307,22 +324,22 @@ function trout(scene){
   }
   const droplet=new T.Object3D();
   return time=>shoal.forEach(({model,p,d,ring,spray},i)=>{
-    const t=(time+1.94*i)%(5.7+i*.47);
-    model.visible=t<1.09;ring.visible=spray.visible=t<1.81;
+    const t=(time+1.94*i)%(3.48+i*.16);
+    model.visible=t<1.52;ring.visible=spray.visible=t<2.34;
     if(!ring.visible)return;
-    const u=t/1.09;
-    model.position.copy(p).addScaledVector(d,(u-.5)*2.65);
-    model.position.y=-1.24+7.7*u*(1-u);
-    model.rotation.set(0,-Math.atan2(d.z,d.x),Math.atan2(7.7*(1-2*u),2.65),'YZX');
+    const u=t/1.52;
+    model.position.copy(p).addScaledVector(d,(u-.5)*3.54);
+    model.position.y=waterHeight(p.x,p.z)-.76+12.9*u*(1-u);
+    model.rotation.set(0,-Math.atan2(d.z,d.x),Math.atan2(12.9*(1-2*u),3.54),'YZX');
     model.children.at(-1).rotation.y=.65*Math.sin(24*t);
-    const v=t<1?t:t-1;
-    ring.position.copy(p).addScaledVector(d,t<1?-1.14:1.14);
-    ring.position.y=-.777;ring.scale.setScalar(.14+v*1.15);
+    const v=t<1.4?t:t-1.4;
+    ring.position.copy(p).addScaledVector(d,t<1.4?-1.54:1.54);
+    ring.position.y=waterHeight(p.x,p.z)+.035;ring.scale.setScalar(.14+v*1.93);
     ring.material.opacity=.7*Math.max(0,1-v*1.3);
     spray.visible=v<.57;
     for(let j=0;j<10;j++){
-      droplet.position.copy(ring.position).add(new V(Math.sin(j*12)*v*1.6,v*(.57-v)*(4+j%5),Math.cos(j*12)*v*1.6));
-      droplet.scale.set(.04,.083,.04).multiplyScalar(Math.max(.01,1-v*1.7));
+      droplet.position.copy(ring.position).add(new V(Math.sin(j*12)*v*1.6,v*(.57-v)*(8+j%8),Math.cos(j*12)*v*1.6));
+      droplet.scale.set(.065,.14,.065).multiplyScalar(Math.max(.01,1-v*1.7));
       droplet.updateMatrix();spray.setMatrixAt(j,droplet.matrix);
     }
     spray.instanceMatrix.needsUpdate=true;
@@ -336,21 +353,9 @@ function river(scene,clock){
     const width=streamWidth(t);
     for(let k=0;k<=16;k++){
       const u=k/8-1,a=positions.length/3;
-      positions.push(p.x-d.z*width*u,-.81,p.z+d.x*width*u);
+      positions.push(p.x-d.z*width*u,waterHeight(p.x,p.z+d.x*width*u),p.z+d.x*width*u);
       uv.push(u,t*62);
       if(k&&j)indices.push(a-18,a-17,a,a-18,a,a-1);
-    }
-  }
-  // Round off the source and outlet to match the channel excavated in the land.
-  for(const end of [0,1]){
-    const center=180*end*17+8,p=stream.getPointAt(end),d=stream.getTangentAt(end);
-    const r=streamWidth(end);
-    for(let i=0;i<=24;i++){
-      const angle=Math.PI*i/24,u=Math.cos(angle),v=Math.sin(angle)*(2*end-1);
-      const idx=positions.length/3;
-      positions.push(p.x+r*(v*d.x-u*d.z),-.81,p.z+r*(u*d.x+v*d.z));
-      uv.push(u,end*62+v*r);
-      if(i)indices.push(center,idx-1,idx);
     }
   }
   const geo=new T.BufferGeometry();
@@ -388,7 +393,7 @@ function river(scene,clock){
     const t=(i+.5)/160,p=stream.getPointAt(t),d=stream.getTangentAt(t);
     const side=(i%2?1:-1)*(streamWidth(t)+.18+.45*Math.sin(i*9.2));
     const x=p.x-d.z*side,z=p.z+d.x*side,r=.14+.26*Math.cos(i*13)**2;
-    pebble.position.set(x,ground(x,z),z);
+    pebble.position.set(x,coastHeight(x,z,inland(x,z)),z);
     pebble.rotation.y=i;pebble.scale.set(r*1.35,r*.82,r);
     pebble.updateMatrix();stones.setMatrixAt(i,pebble.matrix);
     stones.setColorAt(i,new T.Color(i%3?'#ac9f86':'#d7c6a5').convertSRGBToLinear());
@@ -480,7 +485,7 @@ function woodland(scene,random,samples,clock,targets,fade,sites){
     const x=82*Math.sin(i*113),z=50*Math.sin(i*43.1);
     if(Math.abs(x)<63&&Math.abs(z)<31||x< -43&&z>10&&z<32&&x> -69)continue;
     const d=inland(x,z);
-    if(d<3.2||Math.sin(x*.31+z*.55)<-.22)continue;
+    if(shoreline(x,z)<1.6||d<3.2||Math.sin(x*.31+z*.55)<-.22)continue;
     const h=2.1+2.4*Math.cos(i*13)**2,base=coastHeight(x,z,d);
     add(wood,x,h*.21,z,.052*h,h*.72,'#663f28',base,i);
     ['#164b42','#21634e','#418456','#83af4c'].forEach((c,j)=>
@@ -672,22 +677,60 @@ function mapView(samples){
   };
 }
 
-// Treat the moving car as a temporary neighbour as it enters and leaves
-// each square. Seat order fixes the slots across clients and subsequent turns.
-function gridSlot(positions,i){
-  const n=positions[i];
-  const initial=((i%2)-.5)*2.65;
-  if(n<=0||n>finish)return {lane:initial,scale:1};
-  let left=0,right=0;
-  positions.forEach((other,j)=>{
-    if(i===j||other<=0||other>finish)return;
-    const weight=(1-smooth(Math.abs(n-other),.8,1.22))*smooth(Math.min(n,other),0,.55);
-    if(j<i)left+=weight;else right+=weight;
+// Allocate bays only at actual stops. A passing car plans its own line
+// through the gaps without changing the transforms of any bystanders.
+function layout(players,seat=-1,position=0,side=0){
+  const stops=players.map((p,i)=>i===seat?position:p.position);
+  const sides=players.map((p,i)=>(i===seat&&side)||p.lane||(i%2?1:-1));
+  return stops.map((n,i)=>{
+    const row=stops.flatMap((p,j)=>p===n?[j]:[]).sort((a,b)=>sides[a]-sides[b]||a-b);
+    if(!n||n>finish||row.length===1)return {lane:sides[i]*1.325,scale:1};
+    const pitch=Math.min(2.65,5.46/row.length);
+    return {lane:(row.indexOf(i)-(row.length-1)/2)*pitch,scale:Math.min(1,pitch/1.76)};
   });
-  const count=1+left+right;
-  const pitch=Math.min(2.42,5.46/count);
-  const lane=T.MathUtils.lerp(initial,(left-right)*pitch*.5,Math.min(1,left+right));
-  return {lane,scale:Math.min(1,pitch/1.76)};
+}
+function planDrive(players,move){
+  const parked=layout(players);
+  if(!move)return ()=>parked;
+  const {seat,from,landed,to,fromLane,landedLane}=move;
+  const before=layout(players,seat,from,fromLane);
+  const stop=layout(players,seat,landed,landedLane);
+  function leg(a,b,start,end){
+    const length=Math.abs(b-a),dir=Math.sign(b-a);
+    const obstacles=[...new Set(players.flatMap((p,j)=>j!==seat&&(p.position-a)*dir>0&&
+      (b-p.position)*dir>0?[p.position]:[]))].sort((x,y)=>(x-y)*dir);
+    const checkpoints=[{at:0,...start[seat]}];
+    for(const pos of obstacles){
+      const occupants=players.flatMap((p,j)=>j!==seat&&p.position===pos?[start[j]]:[]);
+      const last=checkpoints.at(-1);
+      const at=Math.abs(pos-a);
+      let lane=-Math.sign(occupants[0].lane)*1.325,scale=1;
+      if(occupants.length>1){
+        // Two cars leave a narrow centre aisle. Larger packs use the verge.
+        lane=occupants.length===2?0:(Math.sign(last.lane)||1)*2.91;
+        scale=occupants.length===2?.55:.48;
+      }
+      checkpoints.push({at,lane,scale});
+    }
+    checkpoints.push({at:length,...end[seat]});
+    return n=>{
+      const distance=Math.abs(n-a);
+      if(!length||distance>=length)return end;
+      const slots=start.map((v,j)=>{
+        const weight=players[j].position===a?smooth(distance,.75,1.9):1-smooth(length-distance,.8,2.4);
+        return {lane:T.MathUtils.lerp(v.lane,end[j].lane,weight),scale:T.MathUtils.lerp(v.scale,end[j].scale,weight)};
+      });
+      const k=checkpoints.findIndex(c=>c.at>distance);
+      const prev=checkpoints[k-1],next=checkpoints[k];
+      const gap=next.at-prev.at;
+      const margin=Math.min(.85,gap*.21);
+      const f=smooth(distance,Math.max(prev.at+margin,next.at-3.7),next.at-margin);
+      slots[seat]={lane:T.MathUtils.lerp(prev.lane,next.lane,f),scale:T.MathUtils.lerp(prev.scale,next.scale,f)};
+      return slots;
+    };
+  }
+  const main=leg(from,landed,before,stop),bonus=leg(landed,to,stop,parked);
+  return (n,after)=>after?bonus(n):main(n);
 }
 
 function grandstands(stage){
@@ -924,10 +967,20 @@ export function attachTrack(canvas,settings){
     const x=random()*98-48,z=random()*51-26;
     if(reserve(x,z,6.35,3.8))cottages.push([x,z]);
   }
-  for(let i=0;i<3000&&animals.length<30;i++){
-    const x=random()*117-58,z=random()*56-28;
-    if(!reserve(x,z,animals.length<14?6.6:4.85,1.67))continue;
-    animals.push(animals.length%3===0?createFox(scene,x,z,random()*6.28,ground):createWildlife(scene,x,z,animals.length%3===1,ground));
+  // Reserve the entire route before planting trees, including clearance
+  // for antlers and tails. Family groups share a path and stagger their gait.
+  for(let i=0;i<4800&&animals.length<33;i++){
+    const x=random()*112-56,z=random()*52-26;
+    const herd=animals.length<9&&i<2000;
+    const radius=herd?3.15:i<1600&&animals.length<18?1.95:i<3200?1.12:.72;
+    if(!reserve(x,z,radius+4.42,radius+1.36))continue;
+    const phase=random()*6.28,pace=herd?.32:.48+random()*.23;
+    for(let j=0;j<(herd?3:1);j++){
+      const trail={radius,phase,pace,offset:-j*.99,size:j?1-.14*j:1};
+      const fox=!herd&&animals.length%3===0;
+      animals.push(fox?createFox(scene,x,z,phase,ground,trail):
+        createWildlife(scene,x,z,herd||animals.length%3===1,ground,trail));
+    }
   }
   const targets=Array.from({length:4},()=>new V());
   woodland(scene,random,samples,clock,targets,fade,sites);
@@ -941,7 +994,7 @@ export function attachTrack(canvas,settings){
     chimneys.push([x+1.3,y+3.85,z-.42]);
   }
   // Check rigid scenery separately from the instanced trees.
-  const scenery=scene.children.filter(obj=>obj.visible&&(obj.isMesh||obj.isGroup&&obj.children[0]?.isMesh)&&!obj.isInstancedMesh&&obj!==board&&obj.position.y>0&&obj.position.length()<75);
+  const scenery=scene.children.filter(obj=>obj.visible&&(obj.isMesh||obj.isGroup&&obj.children[0]?.isMesh)&&!obj.isInstancedMesh&&!obj.userData.walker&&obj!==board&&obj.position.y>0&&obj.position.length()<75);
   const sight=new T.Line3(),nearest=new V();
   const bounds=scenery.map(obj=>{
     obj.updateMatrixWorld();
@@ -970,7 +1023,7 @@ export function attachTrack(canvas,settings){
   indicator.rotation.x=-Math.PI/2;
   scene.add(indicator);
   scene.traverse(obj=>{if(obj.isMesh&&obj!==board&&!obj.material.transparent&&!obj.userData.ink)obj.castShadow=true;});
-  let players=[],move=null,overview=false,activeSeat=0;
+  let players=[],move=null,overview=false,activeSeat=0,drive=null;
   const reduced={get matches(){return !settings.motion;}};
   const begin=performance.now();
 
@@ -982,7 +1035,7 @@ export function attachTrack(canvas,settings){
   let show=null;
   const pit=document.getElementById('pit');
   const pitCard=pit.querySelector('.pit-card');
-  let entrance;
+  let entrance,firstReaction;
   function showBoard(move,name,title,rule,icon){
     const bonus=move.event===4||move.event===7||move.event===8&&move.effect>0;
     pit.dataset.kind=bonus?'bonus':move.event===8&&!move.effect?'photo':'penalty';
@@ -1062,15 +1115,17 @@ export function attachTrack(canvas,settings){
     const seated=players.length?players:[0,1,2].map(seat=>({seat,position:0}));
     const positions=seated.map(p=>p.position);
     if(move&&seated[move.seat]){
-      const u=move.rank?Math.min(1,t/.68):t;
+      let u=move.rank?Math.min(1,t/.68):t;
+      if(move.salute&&!reduced.matches){
+        const middle=passTime(move),travel=arrivalTime(move)-2800;
+        const extra=1150*smooth(age,middle-950,middle+950);
+        u=T.MathUtils.clamp((age-1650-extra)/travel,0,1);
+      }
       const bonus=reduced.matches?Number(sceneAge>=sceneTime):smooth(sceneAge,sceneTime,sceneTime+1350);
       positions[move.seat]=move.from+(move.landed-move.from)*u*u*(3-2*u)+(move.effect||0)*bonus;
     }
-    // A finisher keeps the previous lane until the rear axle clears the line.
-    const spacing=positions.slice();
-    if(move?.rank&&!reduced.matches&&age<4350&&spacing[move.seat]>finish){
-      spacing[move.seat]=finish;
-    }
+    const slots=drive&&players.length?drive(positions[move?.seat],sceneAge>=sceneTime):layout(seated);
+    const greeting=move?.salute&&!reduced.matches?1-smooth(Math.abs(age-passTime(move)),260,720):0;
     cars.forEach((car,i)=>{
       car.visible=i<seated.length;
       if(!car.visible)return;
@@ -1079,7 +1134,7 @@ export function attachTrack(canvas,settings){
       if(moving)for(const wheel of car.userData.wheels)wheel.rotation.z=-n*14;
       const station=Math.min(finish,Math.max(0,n-Math.min(.5,n/2)));
       const p=point(station),d=path.getTangentAt(station/finish);
-      const slot=gridSlot(spacing,i);
+      const slot=slots[i];
       let lane=slot.lane;
       car.scale.setScalar(.68*slot.scale);
       let swerve=0;
@@ -1110,7 +1165,23 @@ export function attachTrack(canvas,settings){
       car.rotation.z=Math.atan(slope)+.022*Math.sin(clock.value*6+i)+swerve*.13;
       const bend=path.getTangentAt(Math.min(1,(station+1)/finish)).cross(d).y;
       car.userData.animate(clock.value+i,reduced.matches?0:bend*2);
-      car.rotation.y=-Math.atan2(d.z,d.x)+swerve*.31;
+      car.rotation.y=-Math.atan2(d.z,d.x)+swerve*.13;
+      const wave=driving?greeting:0;
+      const {arms,head}=car.userData.expression;
+      const hand=arms[lane>0?0:1];
+      if(car.userData.waving){
+        car.userData.waving.rotation.y=0;
+        head.rotation.y=0;
+        car.userData.waving=null;
+      }
+      if(wave){
+        const side=lane>0?1:-1;
+        car.userData.waving=hand;
+        hand.rotation.y=side*1.35*wave;
+        hand.rotation.z+=wave*(1.14+.49*Math.sin(age*.018));
+        head.rotation.y=side*wave*(1.2+.22*Math.sin(age*.012));
+        car.userData.pilot.rotation.y+=side*.55*wave;
+      }
     });
     celebrate(seated,move,t,clock.value,age,reduced.matches);
     const selected=cars[move&&age<moveDuration(move)?move.seat:activeSeat]||cars[0];
@@ -1118,6 +1189,7 @@ export function attachTrack(canvas,settings){
       if(!show){
         show=attachEvent(move,selected,{colors,part,sphere,cube,tube});
         const [noise,title,rule,icon]=eventText(move);
+        firstReaction=noise;
         exclamation.textContent=noise;
         document.body.classList.add('on-field');
         showBoard(move,players[move.seat].name,title,rule,icon);
@@ -1165,6 +1237,10 @@ export function attachTrack(canvas,settings){
       const minimum=Math.max(7.7*h/right,6.1*h/available)/(2*Math.tan(camera.fov*Math.PI/360));
       if(offset.length()<minimum)offset.setLength(minimum);
     }
+    if(greeting&&!view.pan&&!overview&&!view.touched){
+      target.lerp(selected.position.clone().add(new V(0,.82,0)),greeting*.78);
+      offset.multiplyScalar(1-.24*greeting);
+    }
     const destination=target.clone().add(offset);
     if(overview){
       target.set(0,0,0);
@@ -1197,15 +1273,30 @@ export function attachTrack(canvas,settings){
       followEvent(camera,focus,selected,move,progress,reduced.matches?1:framing,
         T.MathUtils.lerp(right,w,stage)/h,T.MathUtils.lerp(available,actionHeight,stage)/h,overview&&portrait);
     }
+    if(greeting&&!view.pan&&!overview){
+      const head=selected.userData.expression.head.getWorldPosition(new V());
+      head.y+=.63;
+      camera.updateMatrixWorld();
+      head.project(camera);
+      exclamation.hidden=false;
+      exclamation.textContent=['Tschüüüss!','Na, noch da?','Huhu!','Bis gleich!'][move.throwPlan[0].seed%4];
+      exclamation.style.transform='translate('+T.MathUtils.clamp((head.x+1)*w/2,80,right-80)+'px,'+
+        T.MathUtils.clamp((1-head.y)*h/2,top+42,bottom-45)+'px) translate(-50%,-100%) rotate(-7deg) scale('+greeting+')';
+    }else if(!onField)exclamation.hidden=true;
     if(onField){
-      const pop=reduced.matches?1:smooth(progress,.13,.21)*(1-smooth(progress,.63,.77));
+      const quip=move.quip&&!reduced.matches&&progress>.63;
+      const pop=reduced.matches?1:quip?smooth(progress,.64,.69)*(1-smooth(progress,.86,.92)):
+        smooth(progress,.13,.21)*(1-smooth(progress,move.quip ? .49 : .63,move.quip ? .62 : .77));
+      const line=quip?move.quip:firstReaction;
+      if(exclamation.textContent!==line)exclamation.textContent=line;
       exclamation.hidden=pop===0;
       if(pop){
         camera.updateMatrixWorld();
         const head=selected.userData.expression.head.getWorldPosition(new V());
         head.y+=.82;
         head.project(camera);
-        const x=T.MathUtils.clamp((head.x+1)*w/2,58,Math.max(58,right-63));
+        const pad=quip?106:58;
+        const x=T.MathUtils.clamp((head.x+1)*w/2,pad,Math.max(pad,w-pad));
         const y=T.MathUtils.clamp((1-head.y)*h/2,top+30,bottom-32);
         exclamation.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-100%) rotate(-9deg) scale('+pop+')';
       }
@@ -1232,10 +1323,11 @@ export function attachTrack(canvas,settings){
       view.pan.set(x,ground(x,z)+.5,z);
     },
     toggle(){dirty=true;overview=!overview;return overview;},
-    reset(){endShow();dirty=true;activeSeat=0;players=[];move=null;},
+    reset(){endShow();dirty=true;activeSeat=0;players=[];move=null;drive=null;},
     update(next,last,seat=0){
       endShow();
       activeSeat=seat;dirty=true;renderer.shadowMap.needsUpdate=true;players=next;
+      drive=planDrive(next,last);
       move=last?{...last,start:reduced.matches&&!last.event?-10000:performance.now()}:null;
     }
   };

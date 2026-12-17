@@ -4,7 +4,7 @@ import crowd from './crowd.js';
 import {planThrow,throwAudio} from './throw.mjs';
 import {attachTrack,colors,moveDuration} from './track.js';
 import {sceneAudio} from './show.js';
-import {beginRace,sceneTime,arrivalTime,rollTurn,roomKey} from './race.mjs';
+import {passTime,beginRace,sceneTime,arrivalTime,rollTurn,roomKey} from './race.mjs';
 const get=id=>document.getElementById(id);
 const codeFromUrl=new URL(location.href).searchParams.get('lobby');
 let code=/^[a-f0-9]{16}$/.test(codeFromUrl??'')?codeFromUrl:null;
@@ -74,11 +74,15 @@ function drivingSounds(move){
   // All clients use the same presentation seed, independent of the scoring RNG.
   const seed=move.throwPlan[0].seed;
   const passed=move.passed?.find(n=>n>move.from&&n<move.landed);
-  if(passed&&seed%5<2){
+  if(move.salute||passed&&seed%5<2){
     const f=(passed-move.from)/(move.landed-move.from);
-    const when=1.65+seconds*(.5-Math.sin(Math.asin(1-2*f)/3));
+    const when=move.salute?passTime(move)/1000-.19:1.65+seconds*(.5-Math.sin(Math.asin(1-2*f)/3));
     playClip(motor[1],when,.163,.145,1.08);
     playClip(motor[1],when+.19,.245,.138,.93);
+    if(move.salute){
+      note(720,1120,.16,.046,'sine',when+.44);
+      note(1050,480,.31,.043,'sine',when+.6);
+    }
   }
   if(move.rank===1)playClip(crowd[0],3.53,3.35,.22,1);
 }
@@ -102,11 +106,14 @@ function sound(move){
   }
   if(move.rank)[392,494,587,784].forEach((n,i)=>note(n,n,.48,.07,'triangle',3.84+i*.14));
 }
-function unlock(){
+let primed=false;
+function unlock(event){
   const Context=window.AudioContext||window.webkitAudioContext;
   if(!Context)return;
   if(!audio||audio.state==='closed'){
     audio=new Context();
+    primed=false;
+    audio.onstatechange=()=>{if(audio.state!=='running')primed=false;};
     const limiter=audio.createDynamicsCompressor();
     limiter.threshold.value=-14;
     limiter.ratio.value=5;
@@ -122,8 +129,16 @@ function unlock(){
     }
   }
   if(audio.state!=='running')audio.resume().catch(()=>{});
+  // WebKit can require a source started synchronously inside a real gesture.
+  if(!primed&&event?.isTrusted){
+    const primer=audio.createBufferSource();
+    primer.buffer=audio.createBuffer(1,1,audio.sampleRate);
+    primer.connect(audio.destination);
+    primer.start();
+    primed=audio.state==='running';
+  }
 }
-for(const event of ['pointerdown','pointerup','touchend','click','keydown']){
+for(const event of ['touchstart','pointerdown','pointerup','touchend','click','keydown','change']){
   document.addEventListener(event,unlock,{capture:true,passive:true});
 }
 document.addEventListener('visibilitychange',()=>{
@@ -315,7 +330,7 @@ function paint(next){
   const changed=room?.version!==next.version;
   if(next.phase==='lobby'){
     if(room?.phase!=='lobby')pulse=Date.now();
-    if(room?.phase!=='lobby')get('mode').value=next.mode||'quick';
+    get('mode').value=next.mode||'quick';
     get('modeLabel').hidden=false;
     get('raceMode').append(get('modeLabel'));
   }
@@ -368,7 +383,7 @@ function paint(next){
     if(current)get('players').scrollLeft=current.offsetLeft-get('players').offsetLeft;
 
     const event=get('event');
-    event.hidden=!!next.last?.event||(!next.last?.skipped?.length&&!next.last?.passed?.length);
+    event.hidden=!!next.last?.salute||!!next.last?.event||(!next.last?.skipped?.length&&!next.last?.passed?.length);
     if(!event.hidden){
       event.textContent=next.last.skipped?.length?next.last.skipped.map(name=>name+' setzt aus.').join(' '):'Platz da! '+next.players[next.last.seat].name+' überholt.';
       event.getAnimations().forEach(animation=>animation.cancel());
@@ -417,6 +432,10 @@ function soloRoll(){
 }
 const root=document.documentElement;
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+if(standalone){
+  window.addEventListener('pageshow',()=>unlock());
+  window.addEventListener('focus',()=>unlock());
+}
 function isFull(){return !!(document.fullscreenElement||document.webkitFullscreenElement);}
 function updateScreen(){
   const full=isFull();
@@ -439,6 +458,7 @@ function showInstallHint(){
   }
 }
 async function enterScreen(manual=false){
+  unlock();
   if(isFull()||standalone)return;
   try{
     if(root.requestFullscreen){
@@ -542,6 +562,21 @@ get('entry').onsubmit=async event=>{
   }catch(e){notice(e.message);}
   finally{busy=false;get('enter').disabled=false;if(room)get('action').disabled=false;}
 };
+get('mode').onchange=async()=>{
+  if(!room||solo||room.phase!=='lobby')return;
+  const select=get('mode');
+  if(busy){select.value=room.mode;return;}
+  busy=true;select.disabled=true;get('action').disabled=true;notice('');
+  try{
+    const data=await request('/api/room/'+code,{action:'mode',mode:select.value,version:room.version});
+    render(data.room);
+  }catch(e){
+    select.value=room.mode;
+    notice(e.message);
+  }finally{
+    busy=false;select.disabled=false;get('action').disabled=false;
+  }
+};
 get('action').onclick=async()=>{
   if(!action||busy||animating)return;
   if(action==='start'||action==='again')enterScreen();
@@ -552,7 +587,7 @@ get('action').onclick=async()=>{
   }
   busy=true;get('action').disabled=true;notice('');
   try{
-    const next=(await request('/api/room/'+code,{action,version:room.version,mode:get('mode').value})).room;
+    const next=(await request('/api/room/'+code,{action,version:room.version})).room;
     render(next);
     if(next.last&&(settings.motion||next.last.event))await new Promise(resolve=>setTimeout(resolve,moveDuration(next.last)));
   }

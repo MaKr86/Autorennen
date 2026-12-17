@@ -62,8 +62,10 @@ export async function api(request, store) {
     } else {
       if (seat<0) return error('Bitte tritt der Lobby bei.',403);
       if (body.version!==row.version&&!(room.phase==='lobby'&&body.action==='leave')) return error('Der Spielstand hat sich geändert.',409);
-      if (body.action==='start' && room.phase==='lobby' && room.players.length>=2) {
-        room.mode=body.mode?mode:room.mode||'quick';
+      if(body.action==='mode'&&room.phase==='lobby'&&['quick','classic'].includes(body.mode)){
+        room.mode=body.mode;
+      } else if (body.action==='start' && room.phase==='lobby' && room.players.length>=2) {
+        room.mode=room.mode||'quick';
         beginRace(room);
       } else if (body.action==='leave') {
         leaveRoom(room,seat);
@@ -80,7 +82,7 @@ export async function api(request, store) {
           room.players.forEach((p,i)=>{p.position=Math.round(old[i]*160/48);p.sixes=2;});
         }
         rollTurn(room);
-        if(room.last.event||room.last.rank)room.rollAfter=Date.now()+moveDuration(room.last);
+        if(room.last.event||room.last.rank||room.last.salute)room.rollAfter=Date.now()+moveDuration(room.last);
         else delete room.rollAfter;
       } else return error('Diese Aktion ist gerade nicht möglich.',409);
     }

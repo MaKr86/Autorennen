@@ -1,7 +1,12 @@
 export const finish=160;
 export const markers=[0,5,24,45,51,67,79,89,101,108,114,127,148];
 export const sceneTime=7000;
-export const arrivalTime=move=>2950+Math.abs(move.landed-move.from)*110;
+export const arrivalTime=move=>2950+Math.abs(move.landed-move.from)*110+(move.salute?1150:0);
+export function passTime(move){
+  const f=(move.salute-move.from)/(move.landed-move.from);
+  const fraction=.5-Math.sin(Math.asin(1-2*f)/3);
+  return 1650+575+(arrivalTime(move)-2800)*fraction;
+}
 export function moveDuration(move){
   if(move.event)return arrivalTime(move)+sceneTime+(move.effect?1350:350);
   return move.rank===1?6950:move.rank?5900:move.from===move.to?1750:arrivalTime(move);
@@ -24,7 +29,7 @@ export function beginRace(room,random=die){
   room.pending=0;
   room.count=3;
   room.order=[];
-  for(const p of room.players)Object.assign(p,{position:0,sixes:0,skip:0,wait:null,paid:0,rank:0,mustFinishLast:false});
+  room.players.forEach((p,i)=>Object.assign(p,{position:0,lane:i%2?1:-1,sixes:0,skip:0,wait:null,paid:0,rank:0}));
   let seats=room.players.map((_,i)=>i);
   while(seats.length>1){
     const scores=seats.map(()=>random()+random()+random());
@@ -81,7 +86,7 @@ function land(room,p,log,random){
       if(behind.length){p.position=Math.max(...behind.map(q=>q.position));log.push('Zurück zum nächsten Auto.');}
       else pay();
       break;
-    case 12:p.wait='last';p.mustFinishLast=true;log.push('Kerzenschaden! Auf alle warten und zuletzt ins Ziel.');break;
+    case 12:p.wait='last';log.push('Kerzenschaden! Warten, bis alle aufgeholt haben.');break;
   }
   return false;
 }
@@ -89,6 +94,7 @@ export function rollTurn(room,random=die){
   const seat=room.turn,p=room.players[seat];
   const dice=Array.from({length:room.count},()=>random());
   const from=p.position,log=[];
+  const fromLane=p.lane??(seat%2?1:-1);
   let landed=from,again=false;
   if(p.sixes<2){
     p.sixes=Math.min(2,p.sixes+dice.filter(n=>n===6).length);
@@ -99,7 +105,7 @@ export function rollTurn(room,random=die){
     const points=triple?({1:10,5:8}[dice[0]]??6):hits.reduce((sum,n)=>sum+(n===1?2:1),0);
     room.pending+=points;
     const keepRolling=room.mode!=='classic'||triple||hits.length>=2||dice.length===1;
-    if(points&&keepRolling){
+    if(points&&keepRolling&&from+room.pending<=finish){
       again=true;
       room.count=triple?3:dice.length-hits.length||3;
       log.push((triple?'Drilling! ':'')+'+'+points*50+' m · gesammelt '+room.pending*50+' m.');
@@ -108,9 +114,6 @@ export function rollTurn(room,random=die){
       landed=Math.min(finish+1,from+room.pending);
       room.pending=0;
       const others=room.players.filter(q=>q!==p);
-      if(landed>finish&&p.mustFinishLast&&others.some(q=>!q.rank&&!q.mustFinishLast)){
-        landed=finish;log.push('Vor dem Ziel auf die anderen warten.');
-      }
       p.position=landed;
       if(landed>finish){
         p.rank=1+others.filter(q=>q.rank).length;
@@ -132,8 +135,23 @@ export function rollTurn(room,random=die){
   const skipped=[];
   if(!again&&room.phase==='race')nextTurn(room,log,skipped);
   const passed=room.players.filter(q=>q!==p&&!q.rank&&q.position>from&&q.position<p.position).map(q=>q.position);
+  // Choose the open side once and carry it into the next turn. Passing
+  // a parked car must never reassign that car's lane.
+  const chooseLane=(at,preferred)=>{
+    const occupied=room.players.flatMap((q,i)=>q!==p&&q.position===at?[q.lane??(i%2?1:-1)]:[]);
+    return occupied.includes(preferred)&&!occupied.includes(-preferred)?-preferred:preferred;
+  };
+  const encounter=passed.filter(at=>at<landed).sort((a,b)=>a-b);
+  const passingLane=encounter.reduce((lane,at)=>chooseLane(at,lane),fromLane);
+  const landedLane=landed===from?fromLane:chooseLane(landed,passingLane);
+  p.lane=p.position===landed?landedLane:chooseLane(p.position,landedLane);
   const event=from===landed?0:Math.max(0,markers.indexOf(landed));
-  room.last={seat,dice,skipped,garage:p.wait==='garage',from,landed,to:p.position,effect:p.position-landed,message:log.join(' '),event,passed,rank:p.rank};
+  const salute=!p.rank&&landed-from>=6&&encounter.some(at=>at>=from+2&&at<=landed-2)
+    &&((room.version??0)+seat+from+landed)%3!==0
+    ?encounter.find(at=>at>=from+2&&at<=landed-2):0;
+  const quips={1:'Luft nach oben!',2:'Parkprofi!',3:'Bitte anschieben!',5:'Läuft ja super!',6:'Wo bin ich?',9:'Reh-spekt!',10:'Rückwärts auch!',11:'Nur fünf Minuten!',12:'Funke gesucht!'};
+  const quip=(room.version+seat+event)%2===0?quips[event]:undefined;
+  room.last={seat,dice,fromLane,landedLane,salute,quip,extraTurn:event===7&&again,skipped,garage:p.wait==='garage',from,landed,to:p.position,effect:p.position-landed,message:log.join(' '),event,passed,rank:p.rank};
 }
 
 function finishIfDecided(room){

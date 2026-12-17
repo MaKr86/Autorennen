@@ -64,15 +64,15 @@ test('Nr. 7 bis 10 unterscheiden alle Varianten',()=>{
   assert.equal(land(10,110).last.to,110);
   assert.equal(land(10,120).pot,5);
 });
-test('Nr. 12 wartet auf die anderen und bleibt beim Zieleinlauf hinten',()=>{
+test('Nr. 12 wartet, darf nach dem Aufholen aber normal gewinnen',()=>{
   const room=land(12,147);
   assert.equal(room.players[0].wait,'last');
   roll(room,1,3,4);
   assert.equal(room.players[0].wait,null);
   room.pending=16;
   roll(room,2,3,4);
-  assert.equal(room.players[0].position,160);
-  assert.equal(room.players[0].rank,0);
+  assert.equal(room.players[0].position,161);
+  assert.equal(room.players[0].rank,1);
 });
 test('Nur die Landung löst aus, auch nach mehreren Würfen',()=>{
   const room=race(markers[3]-3);
@@ -123,6 +123,57 @@ test('8.000 m ist das letzte Spielfeld. Erst darüber zählt die Platzierung',()
   roll(quick,5,2,3);roll(quick,2,3);
   assert.equal(quick.players[0].position,160);
   assert.equal(quick.phase,'race');
-  roll(quick,2,3,4);roll(quick,5,2,3);roll(quick,2,4);
+  roll(quick,2,3,4);roll(quick,5,2,3);
   assert.equal(quick.phase,'finished');
+});
+test('Tankstelle: hintere, gleichauf liegende und bereits gewertete Autos geben keinen Rücksprung',()=>{
+  const n=markers[7];
+  for(const other of [0,n-1,n,161]){
+    const r=race(n-1,other);r.mode='classic';
+    if(other>160)r.players[1].rank=1;
+    roll(r,5,3,2);
+    assert.equal(r.last.event,7);
+    assert.equal(r.last.extraTurn,true);
+    assert.equal(r.turn,0);
+    assert.equal(r.count,3);
+    assert.equal(r.last.effect,0);
+    assert.equal(r.players[0].position,n);
+    roll(r,5,3,2);
+    assert.equal(r.players[0].position,n+1);
+  }
+  const r=race(n-1,n+10);r.mode='classic';
+  r.players.push({...r.players[1],id:'2',position:n+3});
+  roll(r,5,4,3);
+  assert.equal(r.last.to,n+3);
+  assert.equal(r.last.extraTurn,false);
+  assert.equal(r.turn,1);
+});
+test('Jeder Überschuss zählt sofort, auch bei Drillingen und fortsetzbaren Würfen',()=>{
+  for(const mode of ['classic','quick']){
+    for(const [from,pending,dice] of [[160,0,[5,3,4]],[159,0,[1,5,3]],[156,0,[1,1,1]],[160,99,[5,3,2]]]){
+      const r=race(from,0);r.mode=mode;r.pending=pending;
+      r.players[0].mustFinishLast=true; // old saved race
+      roll(r,...dice);
+      assert.equal(r.phase,'finished');
+      assert.equal(r.players[0].rank,1);
+      assert.equal(r.last.to,161);
+      assert.equal(r.pending,0);
+    }
+  }
+});
+test('Online wählen beide denselben Modus. Ein veralteter Start darf ihn nicht überschreiben',async()=>{
+  let state={...race(),phase:'lobby',mode:'classic'};
+  const store={get:()=>({version:state.version,state:structuredClone(state)}),
+    update:(code,version,next)=>{state=next;return true;}};
+  const send=(id,body)=>api(new Request('https://example.test/api/room/0123456789abcdef',{
+    method:body?'POST':'GET',headers:{'X-Player':id},body:body&&JSON.stringify(body)
+  }),store);
+  const old=state.version;
+  assert.equal((await send('1',{action:'mode',mode:'quick',version:old})).status,200);
+  assert.equal((await (await send('0')).json()).mode,'quick');
+  assert.equal((await send('0',{action:'start',mode:'classic',version:old})).status,409);
+  assert.equal((await send('0',{action:'start',mode:'classic',version:state.version})).status,200);
+  assert.equal(state.mode,'quick');
+  assert.equal((await send('1',{action:'mode',mode:'classic',version:state.version})).status,409);
+  assert.equal(state.mode,'quick');
 });

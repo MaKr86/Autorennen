@@ -573,16 +573,42 @@ export function createRoadster(color,seat){
 }
 
 /* ---------------- Tiere am Streckenrand ---------------- */
-export function createFox(scene,x,z,side,ground){
+// Quadrupeds follow a reserved woodland clearing. The two diagonal pairs
+// share a stride, with a gentler bob and a pause to graze once per orbit.
+function walker(body,feet,x,z,ground,trail){
+  body.userData.walker=true;
+  const {radius,offset,pace,phase,size}=trail;
+  body.scale.setScalar(size);
+  return t=>{
+    const cycle=phase+t*pace;
+    const stride=1-.89*Math.cos(cycle*2);
+    const a=cycle-.445*Math.sin(cycle*2)+offset;
+    const px=x+radius*Math.cos(a),pz=z+radius*.79*Math.sin(a);
+    const step=a*radius*5.25;
+    const activity=Math.min(1,stride*1.14);
+    body.position.set(px,ground(px,pz)+size*.042*activity*Math.abs(Math.sin(step)),pz);
+    body.rotation.y=Math.atan2(-.79*Math.cos(a),-Math.sin(a));
+    feet.forEach(({joint,sign},i)=>{
+      joint.rotation.z=.49*activity*sign*Math.sin(step);
+      joint.scale.y=1+.09*activity*Math.sin(step)**2-.12*activity*Math.max(0,sign*Math.cos(step));
+    });
+    return activity;
+  };
+}
+export function createFox(scene,x,z,side,ground,trail){
   const animal=group(scene,x,0,z);animal.rotation.y=side;
   const orange='#e6691f',white='#fff0d0',black='#2a211d';
   const b=kit()
     .add(ball(16,12),orange,[0,.5,0],[.47,.29,.26],[0,0,.08],{shade:.35})
     .add(ball(12,8),white,[.25,.43,0],[.23,.2,.21]);
+  const feet=[];
   for(const s of [-1,1])for(const a of [-1,1]){
-    b.add(cyl(1,.7,8),orange,[a*.27,.29,s*.14],[.085,.28,.085])
-      .add(ball(8,6),black,[a*.27+.03,.07,s*.14],[.095,.09,.08]);
+    const joint=group(animal,a*.27,.42,s*.14);
+    kit().add(cyl(1,.7,8),orange,[0,-.15,0],[.085,.33,.085])
+      .add(ball(8,6),black,[.03,-.35,0],[.095,.09,.08]).build(joint,{ink:false});
+    feet.push({joint,sign:s*a});
   }
+  const walk=walker(animal,feet,x,z,ground,trail);
   b.build(animal);
   const tail=group(animal,-.28,.51,0);
   kit().add(ball(14,10),orange,[-.4,.03,0],[.48,.18,.18],[0,0,-.12],{shade:.3})
@@ -605,10 +631,10 @@ export function createFox(scene,x,z,side,ground){
     head.rotation.z=.18*Math.cos(t*2.1+z);
     tail.rotation.z=-.42+.32*Math.sin(t*3+x);
     tail.rotation.y=.2*Math.sin(t*2.2+z);
-    animal.position.y=ground(x,z)+Math.max(0,Math.sin(t*2+x)-.87)*2.1;
+    walk(t);
   };
 }
-export function createWildlife(scene,x,z,deer,ground){
+export function createWildlife(scene,x,z,deer,ground,trail){
   const body=group(scene,x,ground(x,z),z);body.rotation.y=x;
   const fur=deer?'#b4632b':'#d9c6a0',belly='#fff3da',dark='#2b1f1c';
   const leg=deer?.89:.28;
@@ -616,9 +642,12 @@ export function createWildlife(scene,x,z,deer,ground){
     .add(ball(18,12),fur,[0,leg+.2,0],[.62,.35,.32],[0,0,0],{shade:.35})
     .add(ball(12,8),belly,[.05,leg+.07,0],[.46,.2,.27])
     .add(ball(10,8),belly,[-.6,leg+.36,0],[.16,.15,.14]);
+  const feet=[],walk=walker(body,feet,x,z,ground,trail);
   for(const s of [-1,1])for(const a of [-1,1]){
-    b.add(cyl(1,.62,8),fur,[a*.36,leg*.55,s*.17],[.095,leg*.9+.1,.095])
-      .add(cyl(.75,1,8),dark,[a*.36,.05,s*.17],[.075,.1,.075]);
+    const joint=group(body,a*.36,leg,s*.17);
+    kit().add(cyl(1,.62,8),fur,[0,-leg*.45,0],[.095,leg*.9+.1,.095])
+      .add(cyl(.75,1,8),dark,[0,.05-leg,0],[.075,.1,.075]).build(joint,{ink:false});
+    feet.push({joint,sign:s*a});
     if(!deer&&a<0)b.add(ball(10,8),fur,[-.3,leg+.1,s*.22],[.24,.21,.15]);
   }
   if(deer)for(let j=0;j<9;j++)for(const s of [-1,1])
@@ -643,9 +672,10 @@ export function createWildlife(scene,x,z,deer,ground){
   }
   h.build(head);
   return time=>{
-    head.rotation.z=deer?-.74+.72*Math.cos(time*1.6+x):.17*Math.sin(time*4);
+    const pace=walk(time);
+    head.rotation.z=deer?-.15-.92*(1-pace)+.18*Math.cos(time*1.6+x):.17*Math.sin(time*4);
     head.rotation.y=.48*Math.sin(time+z);
-    if(!deer)body.position.y=ground(x,z)+Math.max(0,Math.sin(time*4+x)-.53)*.92;
+    if(!deer)body.position.y+=pace*Math.max(0,Math.sin(time*5+x)-.53)*.67;
   };
 }
 

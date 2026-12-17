@@ -22,7 +22,7 @@ export function eventText(m){
     case 9:return ['HOPPLA!','Das Reh hat Vorfahrt!','Wildwechsel · Zurück zu Nr. 8','paw'];
     case 10:return ['PIEEP!','Rückwärtsgang mit Aussicht!',m.effect?'Zum nächsten Auto zurück auf '+distance:'Halteverbot · '+money,'turn'];
     case 11:return ['TATÜ!','Nur ganz kurz, Herr Wachtmeister!','Halteverbot! 2 Runden aussetzen','stop'];
-    case 12:return ['BRZZT!','Die Zündkerze nimmt frei!','Auf alle anderen warten und zuletzt ins Ziel fahren','repair'];
+    case 12:return ['BRZZT!','Die Zündkerze nimmt frei!','Warten, bis alle anderen aufgeholt haben','repair'];
   }
 }
 // A camera-facing column with advected density, translucent wisps and a
@@ -610,5 +610,12 @@ export function sceneAudio(m){
   }
   if(n===8&&!m.effect){cue(3.86,246,74,.11,.14,.7);cue(4.06,1450,1640,.13,.042);}
   if(n===12)cue(4.17,1810,139,.37,.062,.27,168);
+  if(m.quip){
+    // A three-note comic brass reply from the pit wall.
+    [330,294,220].forEach((hz,i)=>{
+      cue(3.41+i*.19,hz,hz*(i===2?.66:.9),i===2?.62:.23,.063,.035,9);
+      cue(3.41+i*.19,hz*2,hz*1.42,.19,.021);
+    });
+  }
   return out;
 }
