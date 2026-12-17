@@ -43,7 +43,9 @@
 <form id="entry"><label for="name">Dein Fahrername</label><input id="name" name="name" maxlength="22" required value="Tom" placeholder="Tom" autocomplete="nickname">
 <input id="title" maxlength="36" placeholder="Lobbyname · optional" aria-label="Lobbyname">
 <button class="primary" id="enter">Lobby öffnen</button></form>
-<div id="bookmarks"></div>
+<section id="myLobbies" hidden aria-labelledby="bookmarksTitle">
+<h3 id="bookmarksTitle">Meine Lobbys</h3>
+<div id="bookmarks"></div></section>
 <label id="modeLabel">Spielmodus<select id="mode"><option value="classic">Klassische Runde</option><option value="quick">Schnelle Runde</option></select></label>
 <button class="outline" type="button" id="solo">Solo gegen Computer spielen</button></section>
 <section id="race" hidden><small id="stage">RENNLOBBY</small><h2 id="status"></h2><p id="detail"></p>
@@ -52,8 +54,15 @@
 
 <input id="share" type="text" readonly aria-label="Einladungslink" hidden>
 <ol id="players" aria-label="Fahrer und Positionen"></ol></section>
+<p id="storageHint" hidden>Dieser Browser kann deine Lobbys gerade nicht speichern. Bewahre den Einladungslink auf.</p>
 <p id="notice" role="status" aria-live="polite"></p></aside></div>
 </main>
+<dialog id="forgetDialog" aria-labelledby="forgetTitle">
+<h2 id="forgetTitle">Lobby aus deiner Liste entfernen?</h2>
+<p>„<strong id="forgetName"></strong>“ verschwindet nur aus diesem Browser. Die Lobby und der Einladungslink bleiben für alle gültig.</p>
+<form method="dialog"><button class="outline" autofocus>Abbrechen</button>
+<button type="button" class="primary" id="forgetYes">Für mich entfernen</button></form>
+</dialog>
 <dialog id="menu" aria-labelledby="menuTitle">
 <form method="dialog"><button class="quiet close" aria-label="Menü schließen">×</button></form>
 <h2 id="menuTitle">Spielmenü</h2>

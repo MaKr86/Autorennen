@@ -2,7 +2,7 @@
   "private": true,
   "scripts": {
     "dev": "node server.mjs",
-    "test": "node --test --test-isolation=none events.test.mjs throw.test.mjs",
+    "test": "node --test --test-isolation=none events.test.mjs throw.test.mjs lobbies.test.mjs",
     "build": "node build.mjs"
   }
 }

@@ -39,22 +39,26 @@ export async function api(request, store) {
     const room = row.state;
 
     let responseToken = token;
-    if(room.phase==='lobby'&&room.title){
+    if(room.phase==='lobby'){
       room.players=room.players.filter(p=>p.id===token||!p.seen||Date.now()-p.seen<90000);
     }
     const seat=room.players.findIndex(p=>p.id===token);
     if(body.action==='pulse'&&seat>=0&&room.phase==='lobby'){
       room.players[seat].seen=Date.now();
     }else if (body.action==='join') {
-      if (seat>=0) return result({token,room:show(room,token)});
-      if (!name) return error('Gib einen Fahrernamen ein.');
-      if (room.phase!=='lobby') return error('Das Rennen hat bereits begonnen.',409);
-      if (room.players.length===colors.length) return error('Die Lobby ist voll.',409);
-      const player = makePlayer(name);
-      player.seen=Date.now();
-      if(!room.players.length)room.mode=mode;
-      room.players.push(player);
-      responseToken = player.id;
+      if (seat>=0){
+        if(room.phase!=='lobby')return result({token,room:show(room,token)});
+        room.players[seat].seen=Date.now();
+      }else{
+        if (!name) return error('Gib einen Fahrernamen ein.');
+        if (room.phase!=='lobby') return error('Das Rennen hat bereits begonnen.',409);
+        if (room.players.length===colors.length) return error('Die Lobby ist voll.',409);
+        const player = makePlayer(name);
+        player.seen=Date.now();
+        if(!room.players.length)room.mode=mode;
+        room.players.push(player);
+        responseToken = player.id;
+      }
     } else {
       if (seat<0) return error('Bitte tritt der Lobby bei.',403);
       if (body.version!==row.version&&!(room.phase==='lobby'&&body.action==='leave')) return error('Der Spielstand hat sich geändert.',409);

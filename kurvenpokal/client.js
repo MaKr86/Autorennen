@@ -1,3 +1,4 @@
+import {lobbyPrefix,savedLobbies,rememberLobby,forgetLobby,lobbyName} from './lobbies.mjs';
 import motor from './motor.js';
 import crowd from './crowd.js';
 import {planThrow,throwAudio} from './throw.mjs';
@@ -183,26 +184,54 @@ get('motion').onclick=()=>{
   showMotion();
 };
 showMotion();
-const remembered=saved('lobbies',[]);
-if(!code){
-  for(const entry of remembered){
-    const button=document.createElement('button');
-    button.className='quiet';button.textContent=entry.title;
-    button.onclick=()=>{
-      get('title').value=entry.title;
-      get('entry').requestSubmit();
-    };
-    get('bookmarks').append(button);
+function showLobbies(){
+  const list=get('bookmarks');
+  list.replaceChildren();
+  let entries=[];
+  try{entries=savedLobbies(localStorage);}catch{
+    get('storageHint').hidden=false;
   }
-}else{
+  get('myLobbies').hidden=!!code||!entries.length;
+  for(const entry of entries){
+    const row=document.createElement('div');
+    const join=document.createElement('button');
+    join.className='quiet joinLobby';
+    join.textContent=lobbyName(entry);
+    join.title=join.textContent;
+    join.type='submit';
+    join.setAttribute('form','entry');
+    join.dataset.lobby=entry.code;
+    const remove=document.createElement('button');
+    remove.type='button';
+    remove.className='quiet removeLobby';
+    remove.textContent='Entfernen';
+    remove.setAttribute('aria-label',join.textContent+' aus meinen Lobbys entfernen');
+    remove.onclick=()=>{
+      if(busy)return;
+      get('forgetName').textContent=join.textContent;
+      get('forgetYes').onclick=()=>{
+        try{forgetLobby(localStorage,entry.code);}
+        catch{get('storageHint').hidden=false;}
+        get('forgetDialog').close();
+        showLobbies();
+        (list.querySelector('button')||get('enter')).focus();
+      };
+      get('forgetDialog').showModal();
+    };
+    row.append(join,remove);
+    list.append(row);
+  }
+}
+showLobbies();
+window.addEventListener('storage',e=>{
+  if(!code&&(!e.key||e.key.startsWith(lobbyPrefix)))showLobbies();
+});
+window.addEventListener('pageshow',e=>{if(e.persisted&&!code)showLobbies();});
+if(code){
   get('title').hidden=true;
   get('modeLabel').hidden=true;
 }
 get('name').value=saved('driver','Tom');
-function remember(next){
-  if(!next.title)return;
-  save('lobbies',[{title:next.title,code:next.code},...remembered.filter(item=>item.code!==next.code)].slice(0,8));
-}
 async function shareLink(url){
   get('shareStatus').textContent='';
   try{
@@ -285,7 +314,7 @@ function paint(next){
   if(room&&room.version>next.version)return;
   const changed=room?.version!==next.version;
   if(next.phase==='lobby'){
-    if(room?.phase!=='lobby'){remember(next);pulse=Date.now();}
+    if(room?.phase!=='lobby')pulse=Date.now();
     if(room?.phase!=='lobby')get('mode').value=next.mode||'quick';
     get('modeLabel').hidden=false;
     get('raceMode').append(get('modeLabel'));
@@ -303,7 +332,7 @@ function paint(next){
   const button=get('action');
   action=null;
   if(next.phase==='lobby'){
-    get('status').textContent=next.title||'Startaufstellung';
+    get('status').textContent=lobbyName(next);
     get('detail').textContent=next.players.length<2?'Warte auf mindestens eine weitere Person.':'Alle da? Jeder kann das Rennen starten.';
     if(next.players.length>=2){action='start';button.textContent='Rennen starten';}
   }else if(next.phase==='race'){
@@ -494,16 +523,20 @@ get('entry').onsubmit=async event=>{
   busy=true;get('enter').disabled=true;notice('');
   try{
     const name=get('name').value;
-    const title=get('title').value.trim(),mode=get('mode').value;
+    const selected=event.submitter?.dataset.lobby||code;
+    const title=selected?'':get('title').value.trim(),mode=get('mode').value;
     let credential=token;
-    if(!code&&title){
-      const target=await roomKey(title);
+    if(selected||title){
+      const target=selected||await roomKey(title);
       try{credential=localStorage.getItem('kurvenpokal:'+target);}catch{}
     }
-    const data=await request(code?'/api/room/'+code:'/api/rooms',{action:'join',name,title,mode},credential);
+    const data=await request(selected?'/api/room/'+selected:'/api/rooms',{action:'join',name,title,mode},credential);
     save('driver',name);
     code=data.room.code;token=data.token;
-    try{localStorage.setItem(key(),token);}catch{}
+    try{
+      localStorage.setItem(key(),token);
+      rememberLobby(localStorage,data.room);
+    }catch{get('storageHint').hidden=false;}
     history.replaceState(null,'',invite());
     render(data.room);
   }catch(e){notice(e.message);}
@@ -534,7 +567,7 @@ let pulse=0;
 async function refresh(){
   try{
     if(token&&code&&!busy&&!animating){
-      const heartbeat=room?.phase==='lobby'&&room.title&&Date.now()-pulse>30000;
+      const heartbeat=room?.phase==='lobby'&&Date.now()-pulse>30000;
       if(heartbeat)pulse=Date.now();
       const data=await request('/api/room/'+code,heartbeat?{action:'pulse',version:room.version}:undefined);
       const next=heartbeat?data.room:data;
@@ -542,7 +575,7 @@ async function refresh(){
       if(get('notice').dataset.connection){notice('');delete get('notice').dataset.connection;}
     }
   }catch(e){
-    if(e.status===403||e.status===404){token=null;room=null;get('welcome').hidden=false;get('race').hidden=true;notice(e.message);}
+    if(e.status===403||e.status===404){showLobbies();token=null;room=null;get('welcome').hidden=false;get('race').hidden=true;notice(e.message);}
     else if(!busy){get('notice').dataset.connection='1';notice('Verbindung unterbrochen. Der Browser versucht es erneut.');}
   }finally{setTimeout(refresh,650);}
 }
