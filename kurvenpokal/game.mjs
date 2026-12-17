@@ -76,7 +76,7 @@ export async function api(request, store) {
           room.players.forEach((p,i)=>{p.position=Math.round(old[i]*160/48);p.sixes=2;});
         }
         rollTurn(room);
-        if(room.last.event)room.rollAfter=Date.now()+moveDuration(room.last);
+        if(room.last.event||room.last.rank)room.rollAfter=Date.now()+moveDuration(room.last);
         else delete room.rollAfter;
       } else return error('Diese Aktion ist gerade nicht möglich.',409);
     }

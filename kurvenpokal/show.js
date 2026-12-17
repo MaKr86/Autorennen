@@ -25,12 +25,74 @@ export function eventText(m){
     case 12:return ['BRZZT!','Die Zündkerze nimmt frei!','Auf alle anderen warten und zuletzt ins Ziel fahren','repair'];
   }
 }
+// A camera-facing column with advected density, translucent wisps and a
+// shaded core. Sample a shared tile of smooth noise instead of solid puffs.
+let noiseMap,plumePlane;
+function exhaust(parent,heavy){
+  if(!noiseMap){
+    const data=new Uint8Array(128*128*4);
+    let seed=719;
+    for(let i=0;i<data.length;i++){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      data[i]=seed>>>24;
+    }
+    noiseMap=new T.DataTexture(data,128,128,T.RGBAFormat);
+    noiseMap.wrapS=noiseMap.wrapT=T.RepeatWrapping;
+    noiseMap.magFilter=noiseMap.minFilter=T.LinearFilter;
+    noiseMap.needsUpdate=true;
+    plumePlane=new T.PlaneGeometry(1,1);
+  }
+  const time={value:0};
+  const material=new T.ShaderMaterial({
+    uniforms:{mist:{value:noiseMap},time,heavy:{value:heavy?1:0}},
+    transparent:true,depthWrite:false,
+    vertexShader:`varying vec2 v;
+      void main(){
+        v=uv;
+        vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);
+        p.xy+=vec2(position.x*3.35,uv.y*3.48)*length(modelMatrix[0].xyz);
+        gl_Position=projectionMatrix*p;
+      }`,
+    fragmentShader:`uniform float time,heavy;
+      uniform sampler2D mist;
+      varying vec2 v;
+      vec2 field(vec2 p){
+        return texture2D(mist,p/128.).rg-.5;
+      }
+      void main(){
+        float y=v.y;
+        vec2 p=vec2(v.x-.5,y);
+        vec2 drift=vec2(0.,time*1.35);
+        vec2 curl=field(p*4.-drift);
+        p.x-=y*(.17+.13*sin(time*2.7-y*6.))+(y+.07)*curl.x*.38;
+        vec2 q=vec2(p.x*7.,y*5.)-drift*1.57+curl*1.2;
+        vec2 a=field(q),b=field(q*2.3+a*2.+time*.36);
+        float billow=a.x+.52*b.y+.26*field(q*5.7+b*2.).x+.12*field(q*12.3).r;
+        float width=.048+.31*y+.036*sin(13.*y-time*4.);
+        float density=1.-abs(p.x)/width+billow*1.38;
+        float fade=smoothstep(.0,.04,y)*(1.-smoothstep(.59,1.,y));
+        fade*=smoothstep(.0,.07,v.x)*(1.-smoothstep(.93,1.,v.x));
+        fade*=smoothstep(y,y+.28,time*.96)*(1.-smoothstep(4.1+y,5.25+y,time));
+        float alpha=smoothstep(-.24,1.3,density)*fade*(.69+.23*heavy);
+        vec3 shadow=mix(vec3(.12,.14,.16),vec3(.034,.031,.046),heavy);
+        vec3 col=mix(shadow,vec3(.78,.76,.72),clamp(.19+y*.61-.28*density+.37*a.y-.55*p.x,.0,1.));
+        gl_FragColor=vec4(col,alpha);
+        #include <encodings_fragment>
+      }`
+  });
+  const plume=new T.Mesh(plumePlane,material);
+  plume.frustumCulled=false;
+  plume.position.set(.49,1.17,.08);
+  parent.add(plume);
+  return {time,material};
+}
+
 export function attachEvent(m,car,{colors,part,sphere,cube,tube}){
   const scene=new T.Group();
   scene.position.x=.6;
   car.add(scene);
   const {wheels,pilot}=car.userData;
-  const mounts=[scene];
+  const mounts=[scene],disposables=[];
   const mount=parent=>{
     const child=new T.Group();
     parent.add(child);
@@ -76,15 +138,9 @@ export function attachEvent(m,car,{colors,part,sphere,cube,tube}){
       }
     }
     function smoke(){
-      for(let i=0;i<15;i++){
-        const puff=oval(scene,['#474454','#797482','#d2cfc0'][i%3],0,0,0,1,1,1);
-        update(t=>{
-          const u=((t-.18)*2.12+i/15)%1;
-          puff.visible=t>.18&&u<(t-.18)*2.12;
-          puff.position.set(.49+.28*Math.sin(i*17)+.52*u,1.2+2.35*u,.27*Math.sin(i*5));
-          puff.scale.setScalar(.04+.5*Math.abs(Math.sin(Math.PI*u))**.7);
-        });
-      }
+      const plume=exhaust(scene,n===5);
+      disposables.push(plume.material);
+      update(t=>plume.time.value=(t-.11)*sceneTime/1000);
       update(t=>{if(t>.19){car.rotation.z+=.036*Math.sin(t*132);pilot.rotation.z=-.23+.14*Math.sin(t*44);}});
     }
     function prohibition(cross){
@@ -468,6 +524,7 @@ export function attachEvent(m,car,{colors,part,sphere,cube,tube}){
         wheel.scale.copy(saved[i].scale);
         wheel.rotation.copy(saved[i].rotation);
       });
+      for(const material of disposables)material.dispose();
       for(const child of mounts)child.parent.remove(child);
     }
   };
@@ -535,5 +592,23 @@ export function sceneAudio(m){
   if(n===2||n===11)cue(3.69,133,40,.22,.155,.39);
   if(n===3||n===5||n===12)for(let j=0;j<6;j++)cue(3.56+j*.13,1210+j*119,892,.13,.042);
   if(n===6||n===9)for(let j=0;j<5;j++)cue(3.22+j*.17,680+j*72,850+j*72,.17,.047);
+  // Small punch lines timed to the late beats of the driver's reaction.
+  if(n===1){ // squeaky final turn of the wheel nut
+    for(const at of [4.23,4.43])cue(at,420,1040,.19,.055,.11,88);
+  }
+  if(n===2||n===11){ // spring-loaded ticket stamp
+    cue(3.76,195,450,.31,.071,.02,91);
+    cue(4.04,420,146,.37,.049,.015,56);
+  }
+  if(n===3||n===5){
+    cue(3.07,182,61,.19,.114,.47);
+    cue(3.31,108,31,.38,.091,.73);
+  }
+  if(n===7){ // fuel glug and a bell from the pump
+    for(let i=0;i<4;i++)cue(3.06+i*.14,240+i*48,580+i*53,.14,.065);
+    for(const hz of [970,1460,1940])cue(4.12,hz,hz,.55,.033);
+  }
+  if(n===8&&!m.effect){cue(3.86,246,74,.11,.14,.7);cue(4.06,1450,1640,.13,.042);}
+  if(n===12)cue(4.17,1810,139,.37,.062,.27,168);
   return out;
 }

@@ -4,7 +4,7 @@ export const sceneTime=7000;
 export const arrivalTime=move=>2950+Math.abs(move.landed-move.from)*110;
 export function moveDuration(move){
   if(move.event)return arrivalTime(move)+sceneTime+(move.effect?1350:350);
-  return move.rank?4900:move.from===move.to?1750:arrivalTime(move);
+  return move.rank===1?6950:move.rank?5900:move.from===move.to?1750:arrivalTime(move);
 }
 const surprises=[
   [2,'Ein Murmeltier winkt dich durch. Zwei Felder vor!'],
@@ -105,19 +105,20 @@ export function rollTurn(room,random=die){
       log.push((triple?'Drilling! ':'')+'+'+points*50+' m · gesammelt '+room.pending*50+' m.');
     }else{
       room.count=3;
-      landed=Math.min(finish,from+room.pending);
+      landed=Math.min(finish+1,from+room.pending);
       room.pending=0;
       const others=room.players.filter(q=>q!==p);
-      if(landed===finish&&p.mustFinishLast&&others.some(q=>!q.rank&&!q.mustFinishLast)){
-        landed=159;log.push('Vor dem Ziel auf die anderen warten.');
+      if(landed>finish&&p.mustFinishLast&&others.some(q=>!q.rank&&!q.mustFinishLast)){
+        landed=finish;log.push('Vor dem Ziel auf die anderen warten.');
       }
       p.position=landed;
-      if(landed===finish){
+      if(landed>finish){
         p.rank=1+others.filter(q=>q.rank).length;
         log.push('Ziel! Platz '+p.rank+'.');
         finishIfDecided(room);
       }else if(landed!==from){
         log.push((landed-from)*50+' m gefahren.');
+        if(landed===finish)log.push('8.000 m! Noch mindestens 50 m bis ins Ziel.');
         again=land(room,p,log,random);
       }else log.push('Keine Strecke erzielt.');
       for(const q of others)if(q.wait==='garage'&&from<q.position&&Math.max(landed,p.position)>=q.position)q.wait=null;

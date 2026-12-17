@@ -1,7 +1,7 @@
 import {markers,finish,moveDuration,sceneTime,arrivalTime} from './race.mjs';
 export const colors=['#ec3026','#25bca9','#ffd154','#4484dc','#282133','#fff4dc'];
 import {attachEvent,eventText} from './show.js';
-import {createRoadster,createFox,createWildlife,createCottage,createMountains,createAmbience,treeShapes} from './models.js';
+import {kit,ball,cone,createRoadster,createFox,createWildlife,createCottage,createMountains,createAmbience,treeShapes} from './models.js';
 export {moveDuration};
 const T=window.THREE;
 const V=T.Vector3;
@@ -55,7 +55,9 @@ function ground(x,z){
   const grade=hill(x,z);
   const land=grade+border*Math.max(.2,grade)*(.63+.32*Math.sin(x*.9+z*.54));
   const bank=smooth(shoreline(x,z),-.85,1.35);
-  return -1.24+(land+1.24)*bank;
+  // Level the podium and pit lane, blending back into the hillside.
+  const apron=smooth(-x,45,47)*smooth(z,16,19);
+  return (-1.24+(land+1.24)*bank)*(1-apron);
 }
 const crossings=[[26,32,28,30.9],[32,39,34,37],[113,120,115,117.6],[122,131,124.4,128.6]];
 function bridge(n){
@@ -174,12 +176,12 @@ function pavement(){
     ctx.fillStyle='#fff5db';ctx.textAlign='center';ctx.font='bold 24px sans-serif';
     ctx.fillText((i+1)*50+' m',64,51,117);
     if(marker>0)ctx.fillText('№ '+marker,64,222);
-    if(i===0||i===finish-1){
+    if(i===0){
       for(let j=0;j<12;j++)for(let k=0;k<2;k++){
         ctx.fillStyle=(j+k)%2?'#141c20':'#fff9e6';
-        ctx.fillRect((i===0?0:96)+k*16,j*21.34,16,22);
+        ctx.fillRect(k*16,j*21.34,16,22);
       }
-      ctx.fillStyle='#ffde8a';ctx.fillText((i+1)*50+' m',i===0?79:48,211,88);
+      ctx.fillStyle='#ffde8a';ctx.fillText((i+1)*50+' m',79,211,88);
     }
     ctx.restore();
   }
@@ -277,6 +279,56 @@ function makeRoad(scene){
     }
   }
 }
+function trout(scene){
+  const body=kit(),tail=kit();
+  body.add(ball(15,9),'#367c83',[0,0,0],[.5,.168,.132]);
+  body.add(ball(12,7),'#f8d399',[.02,-.054,0],[.449,.134,.127]);
+  body.add(cone(6),'#cb7042',[-.087,.165,0],[.135,.19,.041],[0,0,.54]);
+  for(const s of [-1,1]){
+    body.add(ball(8,6),'#ec8a62',[0,0,.12*s],[.317,.034,.02]);
+    body.add(ball(8,6),'#ffe598',[.326,.05,.101*s],.047);
+    body.add(ball(7,5),'#161c29',[.34,.05,.135*s],.028);
+    body.add(ball(8,5),'#f89045',[-.04,-.083,.165*s],[.15,.036,.055],[0,s*.63,.42]);
+    for(let j=0;j<6;j++)body.add(ball(6,4),'#133e48',[-.25+j*.084,.05+.034*(j%2),.11*s],.016);
+    tail.add(ball(9,5),'#e48549',[-.12,.071*s,0],[.205,.072,.036],[0,0,-s*.59]);
+  }
+  const fish=body.build(null,{ink:false}),fin=tail.build(fish,{ink:false});
+  fin.position.x=-.405;
+  const ringGeo=new T.RingGeometry(.92,1,32);
+  const shoal=[];
+  for(let i=0;i<48&&shoal.length<7;i++){
+    const t=.06+i*.018,p=stream.getPointAt(t),d=stream.getTangentAt(t);
+    if(routeSamples.some(q=>q.distanceTo(p)<5.2)||shoal.some(q=>q.p.distanceTo(p)<4.1))continue;
+    const model=fish.clone(),ring=new T.Mesh(ringGeo,new T.MeshBasicMaterial({color:0xe1ffff,transparent:true,depthWrite:false,side:T.DoubleSide}));
+    ring.rotation.x=-Math.PI/2;
+    const spray=new T.InstancedMesh(ball(7,4),new T.MeshBasicMaterial({color:0xcffaff}),10);
+    scene.add(model,ring,spray);
+    shoal.push({p,d,model,ring,spray});
+  }
+  const droplet=new T.Object3D();
+  return time=>shoal.forEach(({model,p,d,ring,spray},i)=>{
+    const t=(time+1.94*i)%(5.7+i*.47);
+    model.visible=t<1.09;ring.visible=spray.visible=t<1.81;
+    if(!ring.visible)return;
+    const u=t/1.09;
+    model.position.copy(p).addScaledVector(d,(u-.5)*2.65);
+    model.position.y=-1.24+7.7*u*(1-u);
+    model.rotation.set(0,-Math.atan2(d.z,d.x),Math.atan2(7.7*(1-2*u),2.65),'YZX');
+    model.children.at(-1).rotation.y=.65*Math.sin(24*t);
+    const v=t<1?t:t-1;
+    ring.position.copy(p).addScaledVector(d,t<1?-1.14:1.14);
+    ring.position.y=-.777;ring.scale.setScalar(.14+v*1.15);
+    ring.material.opacity=.7*Math.max(0,1-v*1.3);
+    spray.visible=v<.57;
+    for(let j=0;j<10;j++){
+      droplet.position.copy(ring.position).add(new V(Math.sin(j*12)*v*1.6,v*(.57-v)*(4+j%5),Math.cos(j*12)*v*1.6));
+      droplet.scale.set(.04,.083,.04).multiplyScalar(Math.max(.01,1-v*1.7));
+      droplet.updateMatrix();spray.setMatrixAt(j,droplet.matrix);
+    }
+    spray.instanceMatrix.needsUpdate=true;
+  });
+}
+
 function river(scene,clock){
   const positions=[],indices=[],uv=[];
   for(let j=0;j<=180;j++){
@@ -364,11 +416,11 @@ function boardTexture(){
     g.strokeStyle='#fff0cc';g.lineWidth=.09;
     g.strokeRect(-51.5-i*4.4,11.6+j*2.7,4,2.2);
   }
-  for(const z of [14.1,24.5]){
+  {
+    const z=14.1;
     for(let i=0;i<10;i++)for(let j=0;j<2;j++){
       g.fillStyle=(i+j)%2?'#15201c':'#fff';g.fillRect(-47.5+j*.6,z-3+i*.6,.61,.61);
     }
-    g.fillStyle='#ffe0ab';g.font='bold 2px sans-serif';if(z>20)g.fillText('ZIEL',-53,z+.7);
   }
   const grain=g.getImageData(0,0,canvas.width,canvas.height);
   for(let i=0;i<grain.data.length;i+=4){
@@ -426,7 +478,7 @@ function woodland(scene,random,samples,clock,targets,fade,sites){
   // Small coastal groves share the woodland wind and occlusion shader.
   for(let i=1;i<2000;i++){
     const x=82*Math.sin(i*113),z=50*Math.sin(i*43.1);
-    if(Math.abs(x)<63&&Math.abs(z)<31||x< -43&&z>10&&z<32)continue;
+    if(Math.abs(x)<63&&Math.abs(z)<31||x< -43&&z>10&&z<32&&x> -69)continue;
     const d=inland(x,z);
     if(d<3.2||Math.sin(x*.31+z*.55)<-.22)continue;
     const h=2.1+2.4*Math.cos(i*13)**2,base=coastHeight(x,z,d);
@@ -461,6 +513,9 @@ function woodland(scene,random,samples,clock,targets,fade,sites){
         vReveal=mix(.06,1.,reveal);
         float gust=sin(uTime*1.23+anchor.x*.31+anchor.z*.27)+.35*sin(uTime*2.7+anchor.z*.6);
         float flex=max(0.,anchor.y+position.y*instanceMatrix[1].y);
+        float flutter=sin(4.7*uTime+2.6*anchor.x+position.z*3.+position.x*5.);
+        float needle=smoothstep(.71,1.28,length(position.xz))*step(.27,length(instanceMatrix[0].xyz));
+        transformed.y+=.023*flutter*needle;
         vec3 sway=vec3(.012*flex*flex*gust,0.,.023*flex*cos(uTime*1.6+anchor.x*.28));
         transformed+=vec3(dot(instanceMatrix[0].xyz,sway),dot(instanceMatrix[1].xyz,sway),dot(instanceMatrix[2].xyz,sway))/vec3(dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz),dot(instanceMatrix[1].xyz,instanceMatrix[1].xyz),dot(instanceMatrix[2].xyz,instanceMatrix[2].xyz));
       `);
@@ -617,19 +672,110 @@ function mapView(samples){
   };
 }
 
+// Treat the moving car as a temporary neighbour as it enters and leaves
+// each square. Seat order fixes the slots across clients and subsequent turns.
+function gridSlot(positions,i){
+  const n=positions[i];
+  const initial=((i%2)-.5)*2.65;
+  if(n<=0||n>finish)return {lane:initial,scale:1};
+  let left=0,right=0;
+  positions.forEach((other,j)=>{
+    if(i===j||other<=0||other>finish)return;
+    const weight=(1-smooth(Math.abs(n-other),.8,1.22))*smooth(Math.min(n,other),0,.55);
+    if(j<i)left+=weight;else right+=weight;
+  });
+  const count=1+left+right;
+  const pitch=Math.min(2.42,5.46/count);
+  const lane=T.MathUtils.lerp(initial,(left-right)*pitch*.5,Math.min(1,left+right));
+  return {lane,scale:Math.min(1,pitch/1.76)};
+}
+
+function grandstands(stage){
+  const fans=[],frame=kit();
+  const block=(c,p,s)=>frame.add(cube,c,p,s);
+  const benches=[[-55.2,18.99,0,17],[-63.92,24.8,Math.PI/2,11]];
+  for(const [x,z,angle,seats] of benches){
+    const place=(dx,y,dz)=>[x+dx*Math.cos(angle)+dz*Math.sin(angle),y,z+dz*Math.cos(angle)-dx*Math.sin(angle)];
+    const beam=(c,dx,y,dz,w,h,d)=>frame.add(cube,c,place(dx,y,dz),[w,h,d],[0,angle,0]);
+    const width=seats*.88;
+    for(let row=0;row<3;row++){
+      const level=1.38+row*.63;
+      beam('#283f50',0,level/2,-row*.79,width,level,.82);
+      beam('#daa966',0,level,-row*.79,width,.09,.83);
+      for(let j=0;j<seats;j++){
+        const dx=(j-(seats-1)/2)*.88;
+        fans.push({at:place(dx,level,-row*.79),angle});
+        beam(j%2?'#f8eadd':'#b62d21',dx,level-.32,-row*.79+.42,.88,.31,.045);
+      }
+    }
+    for(const side of [-1,1]){
+      beam('#e6c594',side*width*.49,2.4,-1.92,.1,4.8,.1);
+      beam('#9c3328',side*width*.49,4.65,-.69,.13,.14,2.8);
+    }
+    for(let j=0;j<seats;j++){
+      const dx=(j-(seats-1)/2)*.88,c=j%2?'#fff5ce':'#c72f23';
+      beam(c,dx,4.79,-.85,.88,.12,2.78);
+      beam(c,dx,4.6,.51,.88,.27,.11);
+    }
+  }
+  // Finish apron, gold coach lines and a checkerboard frieze behind the podium.
+  for(let j=0;j<12;j++)for(let k=0;k<2;k++)
+    block((j+k)%2?'#fffbed':'#162235',[-47.79-k*.34,.132,21.75+j*.5],[.34,.023,.5]);
+  for(const z of [22.96,27.37])block('#fbd16a',[-55,.108,z],[15.92,.012,.09]);
+  for(let j=0;j<36;j++)for(let row=0;row<2;row++)
+    block((j+row)%2?'#fff8dd':'#192637',[-62.65+j*.43,.56+row*.43,19.65],[.43,.43,.15]);
+  for(let j=0;j<6;j++){
+    const x=-62.22+j*2.44;
+    for(const side of [-1,1])block('#f8dfae',[x+side*1.14,.11,25.28],[.045,.012,3.83]);
+  }
+  frame.build(stage,{ink:false});
+  const base=new T.Object3D(),limb=new T.Object3D();
+  const clothing=['#de4932','#f8c243','#238484','#4571c7','#f9ecd4','#d25573'];
+  const skin=['#e3a06f','#ffca96','#99583a','#c97c50'];
+  function batch(geometry,n,palette){
+    const b=new T.InstancedMesh(geometry,new T.MeshLambertMaterial(),n);
+    for(let i=0;i<n;i++)b.setColorAt(i,new T.Color(palette[(i*13+Math.floor(i/7))%palette.length]).convertSRGBToLinear());
+    b.frustumCulled=false;stage.add(b);return b;
+  }
+  const n=fans.length,round=ball(10,7);
+  const shirts=batch(round,n,clothing),heads=batch(round,n,skin),caps=batch(round,n,clothing.slice().reverse());
+  const hands=batch(round,2*n,skin),arms=batch(round,2*n,clothing),eyes=batch(round,2*n,['#211a20']);
+  const pose=(mesh,i,x,y,z,w,h,d,angle=0)=>{
+    limb.position.set(x,y,z);limb.scale.set(w,h,d);limb.rotation.z=angle;
+    limb.updateMatrix();mesh.setMatrixAt(i,limb.matrix.premultiply(base.matrix));
+  };
+  return (time,cheer)=>{
+    fans.forEach(({at,angle},i)=>{
+      const wave=time*8+i*1.7,jump=Math.max(0,Math.sin(wave))*cheer;
+      base.position.set(...at);base.position.y+=jump*.25;
+      base.rotation.y=angle+.13*Math.sin(time+i);base.updateMatrix();
+      pose(shirts,i,0,.36,0,.235,.38,.16);
+      pose(heads,i,0,.83,0,.23,.25,.22);
+      pose(caps,i,0,1.005,.047,.255,.111,.275);
+      for(const s of [-1,1]){
+        const j=i*2+(s>0?1:0),a=.39+cheer*(1.9+.43*Math.sin(wave+s));
+        const dx=s*Math.sin(a),dy=-Math.cos(a);
+        pose(eyes,j,s*.086,.85,.204,.023,.039,.022);
+        pose(arms,j,s*.18+dx*.25,.55+dy*.25,0,.071,.29,.076,s*a);
+        pose(hands,j,s*.18+dx*.53,.55+dy*.53,0,.09,.1,.086);
+      }
+    });
+    for(const b of [shirts,heads,caps,hands,arms,eyes])b.instanceMatrix.needsUpdate=true;
+  };
+}
+
 function finishArea(scene,cars){
   const stage=new T.Group();scene.add(stage);
   const slots=[0,-1,1,-2,2,-3];
-  const standX=rank=>-54+slots[rank-1]*2.67;
+  const standX=rank=>-54.9+slots[rank-1]*2.44;
   const height=rank=>[0,1.88,1.44,1.09,.65,.65,.65][rank];
-  part(stage,cube,'#263744',-55,.01,24.7,16,.09,10.6);
-  part(stage,cube,'#a32a29',-55,.074,24.8,15.9,.04,5.3);
-  for(let i=0;i<36;i++)for(let row=0;row<3;row++)
-    part(stage,cube,(i+row)%2?'#fff5ce':'#192637',-62.65+i*.43,2.4+row*.43,19.65,.43,.43,.15);
+  part(stage,cube,'#263744',-55,.01,24.7,16.7,.09,10.6);
+  part(stage,cube,'#a32a29',-55,.074,24.8,16.6,.04,5.3);
+  const crowd=grandstands(stage);
   for(let rank=1;rank<=6;rank++){
     const x=standX(rank),h=height(rank);
-    part(stage,cube,'#253a49',x,h/2,21.5,2.59,h,2.4);
-    part(stage,cube,['','#ffc33d','#dce9ec','#c67a46'][rank]||'#488182',x,h,21.5,2.63,.13,2.45);
+    part(stage,cube,'#253a49',x,h/2,21.5,2.36,h,2.4);
+    part(stage,cube,['','#ffc33d','#dce9ec','#c67a46'][rank]||'#488182',x,h,21.5,2.4,.13,2.45);
     const label=document.createElement('canvas');label.width=label.height=128;
     const g=label.getContext('2d');g.fillStyle='#ffefc8';g.font='italic 900 110px sans-serif';g.textAlign='center';g.fillText(rank,64,105);
     const number=new T.Mesh(new T.PlaneGeometry(.76,Math.min(.86,h)),new T.MeshBasicMaterial({map:new T.CanvasTexture(label),transparent:true}));
@@ -647,17 +793,25 @@ function finishArea(scene,cars){
   for(let i=0;i<64;i++){
     confetti.push(part(stage,cube,colors[i%6],-54+Math.sin(i*12)*7,4,22+Math.cos(i)*2,.103,.19,.04));
   }
-  return (players,move,t,time,age)=>{
+  return (players,move,t,time,age,reduced)=>{
+    const cheering=move?.rank?smooth(age,3520,3980)*(1-smooth(age,6200,7300)):0;
+    crowd(time,cheering);
     drivers.forEach((figure,i)=>{
       const p=players[i],car=cars[i];
-      const arrived=p?.rank&&p.position===finish;
-      const progress=move?.seat===i?T.MathUtils.clamp((t-.68)/.32,0,1):1;
+      const arrived=p?.rank&&p.position>finish;
+      const progress=move?.seat===i&&!reduced?T.MathUtils.clamp((age-3860)/1860,0,1):1;
       figure.visible=!!arrived&&progress>.96;
       car.userData.pilot.visible=!figure.visible;
       if(!arrived)return;
       const x=standX(p.rank);
-      car.position.lerp(new V(x,.12,25.3),progress);
-      car.rotation.y= -Math.PI+progress*Math.PI*.53;
+      // Pull around the parked cars before turning into the assigned bay.
+      if(progress>0){
+        const across=smooth(progress,.25,.78),reverse=smooth(progress,.76,1);
+        car.position.x=T.MathUtils.lerp(-48.3,x,across);
+        car.position.z=T.MathUtils.lerp(car.position.z,29.03,smooth(progress,0,.29))-3.73*reverse;
+        car.position.y=.12;
+        car.rotation.y=-Math.PI+Math.PI*.5*(smooth(progress,0,.12)-smooth(progress,.2,.39)+smooth(progress,.64,.8));
+      }
       figure.position.set(x,height(p.rank)+.08+Math.abs(Math.sin(time*4+i))*.16,21.5);
       figure.rotation.z=.09*Math.sin(time*5+i);
     });
@@ -744,6 +898,7 @@ export function attachTrack(canvas,settings){
   const view=controls(canvas,focus);
   makeRoad(scene);
   river(scene,clock);
+  const jump=trout(scene);
   lakeside(scene,clock);
   scene.add(createMountains(random));
   for(const z of [10.5,17.7]){
@@ -900,46 +1055,48 @@ export function attachTrack(canvas,settings){
     if(!onField)endShow();
     clock.value=reduced.matches?0:elapsed;
     for(const animate of animals)animate(clock.value);
+    jump(clock.value);
     pump(clock.value,onField&&move.event===7?progress:0);
     const t=reduced.matches?1:move?.event?T.MathUtils.clamp((age-1650)/(arrivalTime(move)-1650),0,1)
-      :move?T.MathUtils.clamp((age-1650)/Math.max(1,moveDuration(move)-1650),0,1):1;
+      :move?T.MathUtils.clamp((age-1650)/Math.max(1,(move.rank?4900:moveDuration(move))-1650),0,1):1;
     const seated=players.length?players:[0,1,2].map(seat=>({seat,position:0}));
+    const positions=seated.map(p=>p.position);
+    if(move&&seated[move.seat]){
+      const u=move.rank?Math.min(1,t/.68):t;
+      const bonus=reduced.matches?Number(sceneAge>=sceneTime):smooth(sceneAge,sceneTime,sceneTime+1350);
+      positions[move.seat]=move.from+(move.landed-move.from)*u*u*(3-2*u)+(move.effect||0)*bonus;
+    }
+    // A finisher keeps the previous lane until the rear axle clears the line.
+    const spacing=positions.slice();
+    if(move?.rank&&!reduced.matches&&age<4350&&spacing[move.seat]>finish){
+      spacing[move.seat]=finish;
+    }
     cars.forEach((car,i)=>{
       car.visible=i<seated.length;
       if(!car.visible)return;
-      let n=seated[i].position;
-      const driving=move?.seat===i;
+      const n=positions[i],driving=move?.seat===i;
       const moving=driving&&!reduced.matches&&(t<1||move.effect&&sceneAge<sceneTime+1350);
-      if(driving&&move.event&&reduced.matches&&sceneAge<sceneTime)n=move.landed;
-      if(moving){
-        const u=move.rank?Math.min(1,t/.68):t;
-        n=move.from+(move.landed-move.from)*u*u*(3-2*u);
-        if(move.effect&&t===1)n=move.landed+move.effect*smooth(sceneAge,sceneTime,sceneTime+1350);
-        for(const wheel of car.userData.wheels)wheel.rotation.z=-n*14;
-      }
-      const station=Math.max(0,n-Math.min(.5,n/2));
+      if(moving)for(const wheel of car.userData.wheels)wheel.rotation.z=-n*14;
+      const station=Math.min(finish,Math.max(0,n-Math.min(.5,n/2)));
       const p=point(station),d=path.getTangentAt(station/finish);
-      let lane=((i%2)-.5)*2.65;
+      const slot=gridSlot(spacing,i);
+      let lane=slot.lane;
+      car.scale.setScalar(.68*slot.scale);
       let swerve=0;
       if(moving&&move.passed?.length){
         const distance=Math.min(...move.passed.map(position=>Math.abs(position-n)));
         swerve=Math.max(0,1-distance/2.5)*Math.sin(t*Math.PI);
-        lane*=1-1.42*swerve;
+        swerve*=Math.min(1,distance);
       }
       if(driving&&move.event===7&&!reduced.matches){
         const pullIn=smooth(t,.55,1)*(1-smooth(sceneAge,sceneTime-650,sceneTime+210));
-        lane+=(-1.85-lane)*pullIn;
+        if(!positions.some((v,j)=>j!==i&&v===markers[7]))lane+=(-1.85-lane)*pullIn;
         // Coast to a stop just inside the square, then push up to the pump.
         const remaining=.86*smooth(t,.62,.96)*(1-smooth(progress,.34,.75));
         p.addScaledVector(d,-remaining);
       }
-      // Cars sharing a square take their places gradually, including bonus moves.
-      const ahead=seated.slice(0,i).filter(other=>other.position===seated[i].position&&other.seat%2===i%2).length;
-      if(ahead&&n>=1){
-        const settle=1-smooth(Math.abs(n-seated[i].position),0,1.35);
-        p.addScaledVector(d,-ahead*2.95*settle);
-      }
       p.x-=d.z*lane;p.z+=d.x*lane;
+      if(n>finish+.5)p.addScaledVector(d,(n-finish-.5)*1.6);
       if(n<1)p.x-=(1-n)*(1.65+Math.floor(i/2)*3.25);
       car.userData.station=station;
       car.userData.lane=lane;
@@ -955,7 +1112,7 @@ export function attachTrack(canvas,settings){
       car.userData.animate(clock.value+i,reduced.matches?0:bend*2);
       car.rotation.y=-Math.atan2(d.z,d.x)+swerve*.31;
     });
-    celebrate(seated,move,t,clock.value,age);
+    celebrate(seated,move,t,clock.value,age,reduced.matches);
     const selected=cars[move&&age<moveDuration(move)?move.seat:activeSeat]||cars[0];
     if(onField){
       if(!show){
@@ -982,7 +1139,7 @@ export function attachTrack(canvas,settings){
     if(!players.length)target.z+=1;
     const offset=new V(7,7.8,7.7).multiplyScalar(portrait?1.52:1.13);
     if(target.x< -46&&target.z<19)offset.set(5,8,10).multiplyScalar(portrait?1.55:1.04);
-    const atPodium=seated[selected.userData.seat]?.position===finish&&selected.position.x< -47&&selected.position.z>20;
+    const atPodium=seated[selected.userData.seat]?.position>finish&&selected.position.x< -47&&selected.position.z>20;
     if(atPodium){
       target.set(-55,1.2,23);
       offset.set(.6,6.3,14).multiplyScalar(portrait?1.85:1.26);

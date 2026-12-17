@@ -1,7 +1,9 @@
+import motor from './motor.js';
+import crowd from './crowd.js';
 import {planThrow,throwAudio} from './throw.mjs';
 import {attachTrack,colors,moveDuration} from './track.js';
 import {sceneAudio} from './show.js';
-import {beginRace,arrivalTime,rollTurn,roomKey} from './race.mjs';
+import {beginRace,sceneTime,arrivalTime,rollTurn,roomKey} from './race.mjs';
 const get=id=>document.getElementById(id);
 const codeFromUrl=new URL(location.href).searchParams.get('lobby');
 let code=/^[a-f0-9]{16}$/.test(codeFromUrl??'')?codeFromUrl:null;
@@ -32,20 +34,52 @@ function note(freq,end,duration,volume,type='sine',delay=0){
   oscillator.connect(gain).connect(output);
   oscillator.start(start);oscillator.stop(start+duration+.01);
 }
-function impact(delay,duration,frequency){
+const clips=new Map();
+function playClip(encoded,at,duration,volume,speed,rev=false){
   if(!audio||audio.state!=='running')return;
-  const start=audio.currentTime+delay;
-  const buffer=audio.createBuffer(1,Math.floor(audio.sampleRate*duration),audio.sampleRate);
-  const samples=buffer.getChannelData(0);
-  for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
-  const noise=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain();
-  noise.buffer=buffer;
-  filter.type='bandpass';filter.frequency.value=frequency;
-  filter.Q.value=duration>.2?5:1;
-  gain.gain.setValueAtTime(.17,start);
-  gain.gain.exponentialRampToValueAtTime(.0001,start+duration);
-  noise.connect(filter).connect(gain).connect(output);
-  noise.start(start);
+  if(!clips.has(encoded)){
+    const raw=atob(encoded);
+    const clip=audio.createBuffer(1,raw.length,16000);
+    const data=clip.getChannelData(0);
+    for(let i=0;i<raw.length;i++){
+      const v=(raw.charCodeAt(i)-128)/127;
+      data[i]=Math.sign(v)*(256**Math.abs(v)-1)/255;
+    }
+    clips.set(encoded,clip);
+  }
+  const source=audio.createBufferSource(),gain=audio.createGain();
+  const start=audio.currentTime+at,end=start+duration;
+  source.buffer=clips.get(encoded);
+  source.playbackRate.setValueAtTime(speed,start);
+  if(rev){
+    source.loop=true;
+    source.playbackRate.linearRampToValueAtTime(speed*1.62,start+duration*.52);
+    source.playbackRate.linearRampToValueAtTime(speed*1.21,start+duration*.68);
+    source.playbackRate.linearRampToValueAtTime(speed*1.38,start+duration*.82);
+    source.playbackRate.linearRampToValueAtTime(speed*.83,end);
+  }
+  gain.gain.setValueAtTime(0,start);
+  gain.gain.linearRampToValueAtTime(volume,start+Math.min(.08,duration*.13));
+  gain.gain.setValueAtTime(volume,start+duration*.62);
+  gain.gain.linearRampToValueAtTime(0,end);
+  source.connect(gain).connect(output);
+  source.start(start);source.stop(end);
+}
+function drivingSounds(move){
+  const seconds=move.rank?2.21:(arrivalTime(move)-1650)/1000;
+  const speed=.47+move.seat*.023;
+  playClip(motor[0],1.65,seconds,.19,speed,true);
+  if(move.effect)playClip(motor[0],(arrivalTime(move)+sceneTime)/1000,1.35,.14,speed,true);
+  // All clients use the same presentation seed, independent of the scoring RNG.
+  const seed=move.throwPlan[0].seed;
+  const passed=move.passed?.find(n=>n>move.from&&n<move.landed);
+  if(passed&&seed%5<2){
+    const f=(passed-move.from)/(move.landed-move.from);
+    const when=1.65+seconds*(.5-Math.sin(Math.asin(1-2*f)/3));
+    playClip(motor[1],when,.163,.145,1.08);
+    playClip(motor[1],when+.19,.245,.138,.93);
+  }
+  if(move.rank===1)playClip(crowd[0],3.53,3.35,.22,1);
 }
 function sound(move){
   if(audio?.state==='running'){
@@ -55,11 +89,7 @@ function sound(move){
     const roll=audio.createBufferSource();
     roll.buffer=buffer;roll.connect(output);roll.start();
   }
-  if(move.from!==move.to){
-    note(69,174,1.3,.047,'sawtooth',1.64);
-    impact(1.75,.48,1400);
-    note(990,350,.38,.032,'sine',move.passed?.length?2.36:1.75);
-  }
+  if(move.from!==move.landed)drivingSounds(move);
   if(move.event&&audio?.state==='running'){
     const samples=sceneAudio(move);
     const clip=audio.createBuffer(1,samples.length,24000);
@@ -69,7 +99,7 @@ function sound(move){
     source.connect(output);
     source.start(audio.currentTime+arrivalTime(move)/1000);
   }
-  if(move.rank)[392,494,587,784].forEach((n,i)=>note(n,n,.48,.07,'triangle',2.65+i*.14));
+  if(move.rank)[392,494,587,784].forEach((n,i)=>note(n,n,.48,.07,'triangle',3.84+i*.14));
 }
 function unlock(){
   const Context=window.AudioContext||window.webkitAudioContext;
@@ -239,7 +269,7 @@ function render(next){
         get('detail').textContent=(move.landed-move.from)*50+' m bis zum Ereignisfeld';
         get('action').hidden=true;
       }
-    },1270);
+    },move.rank?3850:1270);
     unlockTimer=setTimeout(()=>{
       animating=false;
       if(move.event)paint(next);

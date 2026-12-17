@@ -71,7 +71,7 @@ test('Nr. 12 wartet auf die anderen und bleibt beim Zieleinlauf hinten',()=>{
   assert.equal(room.players[0].wait,null);
   room.pending=16;
   roll(room,2,3,4);
-  assert.equal(room.players[0].position,159);
+  assert.equal(room.players[0].position,160);
   assert.equal(room.players[0].rank,0);
 });
 test('Nur die Landung löst aus, auch nach mehreren Würfen',()=>{
@@ -105,4 +105,24 @@ test('Beide Clients erhalten dieselbe Szene und der Server sperrt vorzeitiges W�
   assert.equal((await request('1','POST')).status,409);
   state.rollAfter=Date.now()-1;
   assert.equal((await request('1','POST')).status,200);
+});
+test('8.000 m ist das letzte Spielfeld. Erst darüber zählt die Platzierung',()=>{
+  for(const [from,face] of [[159,5],[158,1]]){
+    const room=race(from,0);room.mode='classic';
+    roll(room,face,2,3);
+    assert.equal(room.phase,'race');
+    assert.equal(room.players[0].position,160);
+    assert.equal(room.players[0].rank,0);
+    roll(room,3,2,4);
+    roll(room,face,2,3);
+    assert.equal(room.phase,'finished');
+    assert.equal(room.players[0].position,161);
+    assert.equal(room.players[0].rank,1);
+  }
+  const quick=race(159,0);quick.mode='quick';
+  roll(quick,5,2,3);roll(quick,2,3);
+  assert.equal(quick.players[0].position,160);
+  assert.equal(quick.phase,'race');
+  roll(quick,2,3,4);roll(quick,5,2,3);roll(quick,2,4);
+  assert.equal(quick.phase,'finished');
 });

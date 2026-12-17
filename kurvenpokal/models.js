@@ -800,7 +800,42 @@ export function treeShapes(){
   wood.computeVertexNormals();
   // Blumen und Bodenkraut sind winzig: 20 Dreiecke genügen.
   const bud=new T.IcosahedronGeometry(1,0);
-  return {pine:tint(pine,.55,1.1),leaf:tint(leaf,.5,1.12),bud:tint(bud,.8,1.15),wood:tint(wood,.75,1.15),ramp};
+  // Bake secondary shapes into each reusable canopy tier. The forest keeps
+  // its four instanced batches, including the original wind and sight shader.
+  const tier=kit(),crown=kit(),trunk=kit();
+  tier.add(pine,'#c7c7c7',[0,0,0],1,[0,0,0],{shade:.55});
+  crown.add(leaf,'#d7d7d7',[0,0,0],1,[0,0,0],{shade:.49});
+  trunk.add(wood,'#d4c2aa',[0,0,0],1,[0,0,0],{shade:.35});
+  const cluster=new T.IcosahedronGeometry(1,0);
+  for(let i=0;i<9;i++){
+    const a=i*2.39996,x=Math.sin(a),z=Math.cos(a);
+    // Stagger descending spruce boughs, with short, pale new tips.
+    const y=-.34+.055*Math.sin(i*12);
+    tier.add(cluster,i%2?'#e4e6d5':'#bdcfbf',[.74*x,y,.74*z],[.32,.19,.56],[.28,a,0,'YXZ'],{shade:.47});
+    for(const s of [-1,1]){
+      const angle=a+.14*s;
+      tier.add(cone(4),i%3?'#ffffeb':'#d6e5d4',[Math.sin(angle)*.99,y-.048,Math.cos(angle)*.99],
+        [.157,.49,.158],[1.92,angle,0,'YXZ'],{shade:.45});
+    }
+    const lat=Math.asin((i-4)/5),r=Math.cos(lat);
+    // Irregular clusters of sunlit outer leaves, including a darker underside.
+    crown.add(cluster,i%3?'#f8ffed':'#dcdfc5',[x*r*.91,Math.sin(lat)*.91,z*r*.91],
+      [.33,.37,.31],[a,lat,0],{shade:.44});
+    crown.add(cluster,'#fffada',[x*r*1.1,Math.sin(lat)*.95+.13,z*r*1.1],
+      [.17,.12,.19],[a,lat,0]);
+  }
+  for(let i=0;i<6;i++){
+    const a=i*Math.PI/3,x=Math.sin(a),z=Math.cos(a);
+    // The trunk instances are considerably taller than they are wide.
+    trunk.add(cyl(.17,.61,5),'#d0bfa5',[1.28*x,-.423,1.28*z],[1.12,2.38,.22],
+      [1.68,a,0,'YXZ']);
+    trunk.add(cyl(.35,.76,5),'#dac7b6',[1.41*x,.24+i*.039,1.41*z],[.79,3.54,.12],
+      [1.46,a,0,'YXZ']);
+    trunk.add(cyl(.13,.21,4),i%2?'#96816a':'#ffe6c1',[.84*x,-.036,.84*z],[.89,.72,1]);
+  }
+  const geo=b=>b.build(null,{ink:false}).children[0].geometry;
+  return {pine:geo(tier),leaf:geo(crown),bud:tint(bud,.8,1.15),wood:geo(trunk),ramp};
+
 }
 
 /* ---------------- Leben in der Landschaft ---------------- */
