@@ -1,5 +1,5 @@
 import {lobbyPrefix,savedLobbies,rememberLobby,forgetLobby,lobbyName} from './lobbies.mjs';
-import motor,{engineRun} from './motor.js';
+import horn,{engineRun} from './motor.js';
 import crowd from './crowd.js';
 import {planThrow,throwAudio} from './throw.mjs';
 import {attachTrack,colors,moveDuration} from './track.js';
@@ -78,8 +78,8 @@ function drivingSounds(move){
   if(move.salute||passed&&seed%5<2){
     const f=(passed-move.from)/(move.landed-move.from);
     const when=move.salute?passTime(move)/1000-.19:1.65+seconds*(.5-Math.sin(Math.asin(1-2*f)/3));
-    playClip(motor[1],when,.163,.145,1.08);
-    playClip(motor[1],when+.19,.245,.138,.93);
+    playClip(horn,when,.163,.145,1.08);
+    playClip(horn,when+.19,.245,.138,.93);
     if(move.salute){
       note(720,1120,.16,.046,'sine',when+.44);
       note(1050,480,.31,.043,'sine',when+.6);
